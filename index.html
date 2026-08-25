@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpenCom - 串口调试工具</title>
+    <link rel="stylesheet" href="/src/styles.css">
+</head>
+<body class="bg-gradient-to-br from-slate-50 to-slate-100 h-screen flex flex-col overflow-hidden">
+
+    <!-- 设置模态框 -->
+    <div id="settings-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-2xl card-shadow p-8 max-w-md w-full mx-4">
+            <div class="flex items-center justify-between mb-6">
+                <h3 class="text-xl font-semibold text-slate-800">设置</h3>
+                <button id="close-settings" class="text-slate-400 hover:text-slate-600 transition-all">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="space-y-6">
+                <!-- 日志保存目录 -->
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-2">日志保存目录</label>
+                    <div class="flex space-x-2">
+                        <input type="text" id="save-directory" readonly class="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="点击选择按钮选择目录">
+                        <button id="select-directory-btn" class="px-4 py-2.5 bg-blue-500 text-white rounded-xl btn-hover hover:bg-blue-600 transition-all">
+                            选择目录
+                        </button>
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500">文件名格式：串口名_时间.txt（例如：COM3_20260615143025.txt）</p>
+                    <p class="mt-1 text-xs text-slate-500">手动保存使用点击时间，自动保存使用打开串口时间</p>
+                </div>
+                
+                <!-- 自动保存（实时写入） -->
+                <div>
+                    <label class="flex items-center space-x-2 cursor-pointer">
+                        <input type="checkbox" id="auto-save" class="w-4 h-4 rounded border-slate-300 text-blue-500 focus:ring-blue-500">
+                        <span class="text-sm text-slate-700">实时保存日志（防止断电丢失）</span>
+                    </label>
+                    <p class="mt-2 text-xs text-slate-500 ml-6">勾选后，接收数据会实时写入文件，确保断电不丢失</p>
+                </div>
+                
+                <!-- 保存按钮 -->
+                <div class="flex space-x-3 pt-4">
+                    <button id="save-settings-btn" class="flex-1 py-3 bg-blue-500 text-white rounded-xl font-medium btn-hover hover:bg-blue-600 transition-all">
+                        保存设置
+                    </button>
+                    <button id="cancel-settings-btn" class="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-medium btn-hover hover:bg-slate-200 transition-all">
+                        取消
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 关于模态框 -->
+    <div id="about-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-2xl card-shadow p-8 max-w-md w-full mx-4">
+            <div class="flex items-center justify-between mb-6">
+                <h3 class="text-xl font-semibold text-slate-800">关于 OpenCom</h3>
+                <button id="close-about" class="text-slate-400 hover:text-slate-600 transition-all">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="space-y-4">
+                <div class="text-center py-6">
+                    <div class="inline-flex items-center justify-center w-16 h-16 bg-blue-500 rounded-2xl mb-4">
+                        <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                    </div>
+                    <h4 class="text-2xl font-bold text-slate-800">OpenCom</h4>
+                    <p class="text-sm text-slate-500 mt-2">现代化串口调试工具</p>
+                </div>
+                
+                <div class="border-t border-slate-200 pt-4 space-y-3">
+                    <div class="flex justify-between">
+                        <span class="text-sm text-slate-600">版本</span>
+                        <span class="text-sm font-medium text-slate-800">v1.0.0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-sm text-slate-600">作者</span>
+                        <span class="text-sm font-medium text-slate-800">QiuZhiYe</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-sm text-slate-600">邮箱</span>
+                        <span class="text-sm font-medium text-blue-600">qiuzhiyei@163.com</span>
+                    </div>
+                </div>
+                
+                <div class="border-t border-slate-200 pt-4 text-center">
+                    <p class="text-xs text-slate-500">© 2026 QiuZhiYe. All rights reserved.</p>
+                </div>
+                
+                <div class="pt-4">
+                    <button id="close-about-btn" class="w-full py-3 bg-slate-100 text-slate-600 rounded-xl font-medium btn-hover hover:bg-slate-200 transition-all">
+                        关闭
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主内容区域 -->
+    <div class="flex-1 flex gap-3 p-3 min-h-0">
+        <!-- 左侧栏：品牌 + 设置 + 状态 + 串口配置 -->
+        <div class="w-60 flex-shrink-0">
+            <div class="bg-white rounded-2xl card-shadow p-4 h-full flex flex-col">
+                <!-- 标题 -->
+                <div class="flex items-center gap-2 mb-3 pb-3 border-b border-slate-100">
+                    <h1 class="text-lg font-bold text-slate-800">OpenCom</h1>
+                </div>
+
+                <!-- 连接状态 -->
+                <div id="status-badge" class="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-100 mb-3 self-start">
+                    <div class="w-2.5 h-2.5 rounded-full bg-slate-400"></div>
+                    <span class="text-xs font-medium text-slate-600">未连接</span>
+                </div>
+
+                <h2 class="text-sm font-semibold text-slate-700 mb-3">串口配置</h2>
+
+                <!-- 串口选择 -->
+                <div class="mb-3">
+                    <label class="block text-xs font-medium text-slate-600 mb-1.5">串口号</label>
+                    <div class="flex space-x-1.5">
+                        <select id="port-select" class="flex-1 min-w-0 px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                            <option value="">请选择串口</option>
+                        </select>
+                        <button id="refresh-btn" class="flex-shrink-0 px-2.5 py-2 bg-blue-500 text-white rounded-lg btn-hover hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 波特率 -->
+                <div class="mb-3">
+                    <label class="block text-xs font-medium text-slate-600 mb-1.5">波特率</label>
+                    <div class="flex space-x-1.5">
+                        <select id="baud-rate" class="flex-1 min-w-0 px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                            <option value="1200">1200</option>
+                            <option value="2400">2400</option>
+                            <option value="4800">4800</option>
+                            <option value="9600">9600</option>
+                            <option value="19200">19200</option>
+                            <option value="38400">38400</option>
+                            <option value="57600">57600</option>
+                            <option value="115200" selected>115200</option>
+                            <option value="custom">自定义...</option>
+                        </select>
+                        <input type="number" id="custom-baud" placeholder="自定义" class="hidden w-24 px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                    </div>
+                </div>
+
+                <!-- 数据位 / 停止位 横向排列节省空间 -->
+                <div class="grid grid-cols-2 gap-2 mb-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1.5">数据位</label>
+                        <select id="data-bits" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                            <option value="5">5</option>
+                            <option value="6">6</option>
+                            <option value="7">7</option>
+                            <option value="8" selected>8</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1.5">停止位</label>
+                        <select id="stop-bits" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                            <option value="1" selected>1</option>
+                            <option value="2">2</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 校验位 -->
+                <div class="mb-3">
+                    <label class="block text-xs font-medium text-slate-600 mb-1.5">校验位</label>
+                    <select id="parity" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
+                        <option value="0" selected>无校验</option>
+                        <option value="1">奇校验</option>
+                        <option value="2">偶校验</option>
+                    </select>
+                </div>
+
+                <!-- 打开/关闭按钮（紧接校验位下方） -->
+                <button id="connect-btn" class="w-full py-2.5 bg-blue-500 text-white rounded-xl font-medium btn-hover hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all mb-3">
+                    打开串口
+                </button>
+
+                <!-- 跑马灯 + 设置/关于（钉在左下角） -->
+                <div class="mt-auto pt-3 border-t border-slate-100">
+                    <div class="flex justify-center mb-2">
+                        <div class="marquee-wrap"><span class="marquee-text">QiuZhiYe</span></div>
+                    </div>
+                    <div class="flex items-center justify-center space-x-2">
+                        <button id="settings-btn" class="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-medium text-slate-500 hover:text-blue-500 hover:bg-blue-50 rounded-lg transition-all">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                            </svg>
+                            设置
+                        </button>
+                        <button id="about-btn" class="flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs font-medium text-slate-500 hover:text-blue-500 hover:bg-blue-50 rounded-lg transition-all">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            关于
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：接收和发送区域（弹性填充） -->
+        <div class="flex-1 flex flex-col gap-4 min-w-0">
+            <!-- 数据接收卡片（弹性撑满，比之前大很多） -->
+            <div class="bg-white rounded-2xl card-shadow p-4 flex flex-col flex-1 min-h-0">
+                <div class="flex items-center justify-between mb-3 flex-shrink-0">
+                    <h2 class="text-base font-semibold text-slate-700 flex items-center">
+                        <svg class="w-4 h-4 mr-2 text-green-500 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        数据接收
+                    </h2>
+                    <div class="flex items-center space-x-2">
+                        <!-- 显示模式 -->
+                        <div class="flex items-center space-x-1 bg-slate-100 rounded-lg p-0.5">
+                            <button id="text-mode-btn" class="px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-700 shadow-sm transition-all">文本</button>
+                            <button id="hex-mode-btn" class="px-2.5 py-1 text-xs font-medium rounded-md text-slate-500 hover:text-slate-700 transition-all">HEX</button>
+                        </div>
+
+                        <label class="flex items-center space-x-1 cursor-pointer">
+                            <input type="checkbox" id="show-timestamp" class="w-3.5 h-3.5 rounded border-slate-300 text-blue-500 focus:ring-blue-500">
+                            <span class="text-xs text-slate-600">时间戳</span>
+                        </label>
+
+                        <label class="flex items-center space-x-1 cursor-pointer">
+                            <input type="checkbox" id="auto-scroll" checked class="w-3.5 h-3.5 rounded border-slate-300 text-blue-500 focus:ring-blue-500">
+                            <span class="text-xs text-slate-600">自动滚动</span>
+                        </label>
+
+                        <button id="clear-receive-btn" class="px-3 py-1.5 bg-slate-100 text-slate-600 rounded-lg btn-hover hover:bg-slate-200 font-medium text-xs transition-all">
+                            清空
+                        </button>
+
+                        <button id="copy-btn" class="px-3 py-1.5 bg-purple-500 text-white rounded-lg btn-hover hover:bg-purple-600 font-medium text-xs transition-all">
+                            复制
+                        </button>
+
+                        <button id="save-log-btn" class="px-3 py-1.5 bg-green-500 text-white rounded-lg btn-hover hover:bg-green-600 font-medium text-xs transition-all">
+                            保存日志
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 接收区域：flex-1 撑满剩余空间 -->
+                <div id="receive-area" class="flex-1 min-h-0 overflow-y-auto bg-slate-50 border border-slate-200 rounded-xl p-3 font-mono text-sm text-slate-700 whitespace-pre-wrap break-all"></div>
+            </div>
+
+            <!-- 数据发送卡片（固定高度，无发送历史） -->
+            <div class="bg-white rounded-2xl card-shadow p-4 flex-shrink-0">
+                <div class="space-y-3">
+                    <!-- 发送输入框 -->
+                    <textarea id="send-input" rows="2" placeholder="输入要发送的数据..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-none font-mono"></textarea>
+
+                    <!-- 发送选项 -->
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-3">
+                            <!-- 发送模式 -->
+                            <div class="flex items-center space-x-1 bg-slate-100 rounded-lg p-0.5">
+                                <button id="send-text-btn" class="px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-700 shadow-sm transition-all">文本</button>
+                                <button id="send-hex-btn" class="px-2.5 py-1 text-xs font-medium rounded-md text-slate-500 hover:text-slate-700 transition-all">HEX</button>
+                            </div>
+
+                            <!-- 追加换行 -->
+                            <label class="flex items-center space-x-1 cursor-pointer">
+                                <input type="checkbox" id="append-newline" class="w-3.5 h-3.5 rounded border-slate-300 text-blue-500 focus:ring-blue-500">
+                                <span class="text-xs text-slate-600">追加换行</span>
+                            </label>
+
+                            <!-- 循环发送 -->
+                            <label class="flex items-center space-x-1 cursor-pointer">
+                                <input type="checkbox" id="loop-send" class="w-3.5 h-3.5 rounded border-slate-300 text-blue-500 focus:ring-blue-500">
+                                <span class="text-xs text-slate-600">循环发送</span>
+                            </label>
+
+                            <!-- 循环间隔 -->
+                            <div class="flex items-center space-x-1">
+                                <input type="number" id="loop-interval" value="1000" min="100" class="w-20 px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <span class="text-xs text-slate-600">ms</span>
+                            </div>
+                        </div>
+
+                        <!-- 发送按钮 -->
+                        <button id="send-btn" class="px-6 py-2 bg-orange-500 text-white rounded-lg btn-hover hover:bg-orange-600 font-medium text-sm transition-all">
+                            发送
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        const { invoke } = window.__TAURI__.core;
+        const { listen } = window.__TAURI__.event;
+
+        // 状态变量
+        let isConnected = false;
+        let receiveMode = 'text'; // 'text' or 'hex'
+        let sendMode = 'text'; // 'text' or 'hex'
+        let isLoopSending = false; // 循环发送状态
+        let receiveBuffer = []; // 接收缓冲（存放每次事件的字节数组）
+        let receiveBufferTotalLen = 0; // 缓冲字节总数（避免反复计算长度）
+        let updateTimer = null; // 更新定时器
+        let receiveNodeCount = 0; // 接收区文本节点计数（避免读取 childNodes.length 触发 reflow）
+        const MAX_RECEIVE_NODES = 400; // 最大文本节点数
+
+        // 复用的 TextDecoder（避免反复创建）
+        const utf8Decoder = new TextDecoder('utf-8', { fatal: false });
+
+        // HEX 查找表：预计算 0-255 的两位大写十六进制字符串，避免每次 toString(16) 调用
+        const HEX_TABLE = new Array(256);
+        for (let i = 0; i < 256; i++) {
+            HEX_TABLE[i] = (i < 16 ? '0' : '') + i.toString(16).toUpperCase();
+        }
+
+        // DOM 元素
+        const portSelect = document.getElementById('port-select');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const baudRateSelect = document.getElementById('baud-rate');
+        const customBaudInput = document.getElementById('custom-baud');
+        const dataBitsSelect = document.getElementById('data-bits');
+        const stopBitsSelect = document.getElementById('stop-bits');
+        const paritySelect = document.getElementById('parity');
+        const connectBtn = document.getElementById('connect-btn');
+        const statusBadge = document.getElementById('status-badge');
+        const receiveArea = document.getElementById('receive-area');
+        const textModeBtn = document.getElementById('text-mode-btn');
+        const hexModeBtn = document.getElementById('hex-mode-btn');
+        const showTimestamp = document.getElementById('show-timestamp');
+        const autoScroll = document.getElementById('auto-scroll');
+        const clearReceiveBtn = document.getElementById('clear-receive-btn');
+        const saveLogBtn = document.getElementById('save-log-btn');
+        const sendInput = document.getElementById('send-input');
+        const sendTextBtn = document.getElementById('send-text-btn');
+        const sendHexBtn = document.getElementById('send-hex-btn');
+        const appendNewline = document.getElementById('append-newline');
+        const loopSend = document.getElementById('loop-send');
+        const loopInterval = document.getElementById('loop-interval');
+        const sendBtn = document.getElementById('send-btn');
+        const copyBtn = document.getElementById('copy-btn');
+        
+        // 设置相关元素
+        const settingsBtn = document.getElementById('settings-btn');
+        const aboutBtn = document.getElementById('about-btn');
+        const settingsModal = document.getElementById('settings-modal');
+        const aboutModal = document.getElementById('about-modal');
+        const closeSettings = document.getElementById('close-settings');
+        const closeAbout = document.getElementById('close-about');
+        const closeAboutBtn = document.getElementById('close-about-btn');
+        const saveSettingsBtn = document.getElementById('save-settings-btn');
+        const cancelSettingsBtn = document.getElementById('cancel-settings-btn');
+        const saveDirectoryInput = document.getElementById('save-directory');
+        const selectDirectoryBtn = document.getElementById('select-directory-btn');
+        const autoSaveCheckbox = document.getElementById('auto-save');
+        
+        // 应用设置（从localStorage加载）
+        let appSettings = {
+            saveDirectory: '',
+            autoSave: false,
+            currentLogFile: null,
+            portOpenedTime: null
+        };
+        
+        // 加载保存的设置
+        function loadSettings() {
+            const saved = localStorage.getItem('opencom_settings');
+            if (saved) {
+                appSettings = JSON.parse(saved);
+                saveDirectoryInput.value = appSettings.saveDirectory || '';
+                autoSaveCheckbox.checked = appSettings.autoSave || false;
+            }
+        }
+        
+        // 保存设置
+        function saveSettings() {
+            appSettings.saveDirectory = saveDirectoryInput.value;
+            appSettings.autoSave = autoSaveCheckbox.checked;
+            localStorage.setItem('opencom_settings', JSON.stringify(appSettings));
+            settingsModal.classList.add('hidden');
+        }
+        
+        // 生成文件名（串口名_时间.txt）
+        function generateFilename(portName, useCurrentTime = true) {
+            if (!portName) {
+                portName = 'unknown';
+            }
+            const time = useCurrentTime ? new Date() : (appSettings.portOpenedTime || new Date());
+            const year = time.getFullYear();
+            const month = String(time.getMonth() + 1).padStart(2, '0');
+            const day = String(time.getDate()).padStart(2, '0');
+            const hour = String(time.getHours()).padStart(2, '0');
+            const minute = String(time.getMinutes()).padStart(2, '0');
+            const second = String(time.getSeconds()).padStart(2, '0');
+            return `${portName}_${year}${month}${day}${hour}${minute}${second}.txt`;
+        }
+
+        // 生成带毫秒的时间戳字符串（毫秒显示两位：厘秒）
+        function timestampStr() {
+            const now = new Date();
+            const ms2 = String(Math.floor(now.getMilliseconds() / 10)).padStart(2, '0');
+            return `[${now.toLocaleTimeString()}.${ms2}] `;
+        }
+
+        // 波特率选择变化处理
+        baudRateSelect.addEventListener('change', () => {
+            if (baudRateSelect.value === 'custom') {
+                customBaudInput.classList.remove('hidden');
+                customBaudInput.focus();
+            } else {
+                customBaudInput.classList.add('hidden');
+                customBaudInput.value = '';
+            }
+        });
+        
+        // 设置按钮点击
+        settingsBtn.addEventListener('click', () => {
+            settingsModal.classList.remove('hidden');
+        });
+        aboutBtn.addEventListener('click', () => {
+            aboutModal.classList.remove('hidden');
+        });
+        closeSettings.addEventListener('click', () => {
+            settingsModal.classList.add('hidden');
+        });
+        cancelSettingsBtn.addEventListener('click', () => {
+            settingsModal.classList.add('hidden');
+        });
+        saveSettingsBtn.addEventListener('click', () => {
+            saveSettings();
+        });
+        closeAbout.addEventListener('click', () => {
+            aboutModal.classList.add('hidden');
+        });
+        closeAboutBtn.addEventListener('click', () => {
+            aboutModal.classList.add('hidden');
+        });
+        
+        // 选择保存目录（使用 Tauri dialog）
+        selectDirectoryBtn.addEventListener('click', async () => {
+            try {
+                const selectedPath = await window.__TAURI__.dialog.open({
+                    directory: true,
+                    multiple: false,
+                    title: '选择日志保存目录'
+                });
+                if (selectedPath) {
+                    saveDirectoryInput.value = selectedPath;
+                }
+            } catch (error) {
+                console.error('选择目录失败:', error);
+                alert('选择目录失败: ' + error.message + '\n请确保已安装 Tauri dialog 插件');
+            }
+        });
+
+        // 初始化：扫描串口
+        async function scanPorts() {
+            try {
+                const ports = await invoke('list_ports');
+                portSelect.innerHTML = '<option value="">请选择串口</option>';
+                ports.forEach(port => {
+                    const option = document.createElement('option');
+                    option.value = port.name;
+                    option.textContent = port.name;
+                    portSelect.appendChild(option);
+                });
+            } catch (error) {
+                console.error('扫描串口失败:', error);
+            }
+        }
+
+        // 更新连接状态UI
+        function updateConnectionUI(connected) {
+            isConnected = connected;
+            if (connected) {
+                statusBadge.innerHTML = `
+                    <div class="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse"></div>
+                    <span class="text-xs font-medium text-green-700">已连接</span>
+                `;
+                statusBadge.className = 'flex items-center space-x-2 px-3 py-1.5 rounded-full bg-green-100 mb-3 self-start';
+                connectBtn.textContent = '关闭串口';
+                connectBtn.className = 'w-full py-2.5 bg-red-500 text-white rounded-xl font-medium btn-hover hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition-all mb-3';
+            } else {
+                statusBadge.innerHTML = `
+                    <div class="w-2.5 h-2.5 rounded-full bg-slate-400"></div>
+                    <span class="text-xs font-medium text-slate-600">未连接</span>
+                `;
+                statusBadge.className = 'flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-100 mb-3 self-start';
+                connectBtn.textContent = '打开串口';
+                connectBtn.className = 'w-full py-2.5 bg-blue-500 text-white rounded-xl font-medium btn-hover hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all mb-3';
+            }
+        }
+
+        // 追加系统消息（带可选时间戳）
+        function appendSystemMessage(msg) {
+            const ts = showTimestamp.checked ? timestampStr() : '';
+            appendReceiveData(ts + msg);
+        }
+
+        // 打开/关闭串口
+        connectBtn.addEventListener('click', async () => {
+            if (isConnected) {
+                // 关闭串口
+                try {
+                    await invoke('close_serial_port');
+                    updateConnectionUI(false);
+                    if (appSettings.autoSave) {
+                        await invoke('close_log_file');
+                    }
+                    appendSystemMessage('[系统] 串口已关闭\n');
+                } catch (error) {
+                    appendSystemMessage(`[错误] ${error}\n`);
+                }
+            } else {
+                // 打开串口
+                const portName = portSelect.value;
+                if (!portName) {
+                    alert('请选择串口');
+                    return;
+                }
+
+                let baudRate = parseInt(baudRateSelect.value);
+                if (baudRateSelect.value === 'custom') {
+                    const customBaud = customBaudInput.value;
+                    if (!customBaud || parseInt(customBaud) <= 0) {
+                        alert('请输入有效的自定义波特率');
+                        return;
+                    }
+                    baudRate = parseInt(customBaud);
+                }
+
+                const config = {
+                    portName: portName,
+                    baudRate: baudRate,
+                    dataBits: parseInt(dataBitsSelect.value),
+                    stopBits: parseInt(stopBitsSelect.value),
+                    parity: parseInt(paritySelect.value)
+                };
+
+                try {
+                    const result = await invoke('open_serial_port', { config });
+                    updateConnectionUI(true);
+                    appSettings.portOpenedTime = new Date();
+                    appendSystemMessage(`[系统] ${result}\n`);
+                    
+                    // 如果启用了实时保存，创建日志文件（使用串口打开时间）
+                    if (appSettings.autoSave && appSettings.saveDirectory) {
+                        try {
+                            const filename = generateFilename(portName, false);
+                            const result = await invoke('create_log_file', {
+                                directory: appSettings.saveDirectory,
+                                filename: filename
+                            });
+                            appendSystemMessage(`[系统] ${result}\n`);
+                        } catch (error) {
+                            appendSystemMessage(`[错误] 创建日志失败: ${error}\n`);
+                        }
+                    }
+                } catch (error) {
+                    appendSystemMessage(`[错误] ${error}\n`);
+                    alert(error);
+                }
+            }
+        });
+
+        // 监听串口数据（批量缓冲，用 requestAnimationFrame 同步浏览器渲染）
+        listen('serial-data', (event) => {
+            const data = event.payload;
+            receiveBuffer.push(data.bytes);
+            receiveBufferTotalLen += data.bytes.length;
+
+            // 用 requestAnimationFrame 批量更新，与浏览器刷新率（约60fps）同步，
+            // 比 setTimeout(50ms) 更流畅且不会在页面不可见时浪费渲染
+            if (!updateTimer) {
+                updateTimer = requestAnimationFrame(() => {
+                    processBuffer();
+                    updateTimer = null;
+                });
+            }
+        });
+
+        // 处理缓冲数据（优化：用预分配 Uint8Array 一次性合并，避免 O(n²) concat）
+        function processBuffer() {
+            if (receiveBuffer.length === 0) return;
+            
+            // 一次性合并所有缓冲数据到 Uint8Array
+            const allBytes = new Uint8Array(receiveBufferTotalLen);
+            let offset = 0;
+            for (let i = 0; i < receiveBuffer.length; i++) {
+                allBytes.set(receiveBuffer[i], offset);
+                offset += receiveBuffer[i].length;
+            }
+            // 清空缓冲
+            receiveBuffer = [];
+            receiveBufferTotalLen = 0;
+            
+            // 转换为显示数据
+            let displayData = '';
+            if (receiveMode === 'hex') {
+                // HEX模式：用预计算查找表 + 预分配字符串，比 toString(16) 快数倍
+                const len = allBytes.length;
+                let hex = '';
+                for (let i = 0; i < len; i++) {
+                    hex += HEX_TABLE[allBytes[i]] + ' ';
+                }
+                displayData = hex;
+            } else {
+                // 文本模式：复用 decoder
+                displayData = utf8Decoder.decode(allBytes);
+            }
+
+            // 添加时间戳和接收标签（单次时间戳，避免每行都 new Date）
+            if (showTimestamp.checked && displayData.length > 0) {
+                const ts = timestampStr();
+                const parts = displayData.split('\n');
+                if (parts.length > 1) {
+                    const timestampedParts = parts.map((part) => {
+                        if (part.length > 0) {
+                            return ts + '[接收] ' + part;
+                        }
+                        return '';
+                    });
+                    displayData = timestampedParts.join('\n');
+                } else {
+                    displayData = ts + '[接收] ' + displayData;
+                }
+            } else if (displayData.length > 0) {
+                displayData = '[接收] ' + displayData;
+            }
+
+            // 确保接收数据末尾换行，避免下一批 [接收] 标签粘连在上一批数据后
+            if (!displayData.endsWith('\n')) {
+                displayData += '\n';
+            }
+
+            appendReceiveData(displayData, false);
+
+            // 实时保存功能（不使用await，避免阻塞）
+            if (appSettings.autoSave) {
+                invoke('write_log', { data: displayData }).catch(error => {
+                    console.error('写入日志失败:', error);
+                });
+            }
+        }
+
+        // 追加接收数据（性能优化：用计数器替代 childNodes.length，批量裁剪）
+        function appendReceiveData(data, isSystemMessage = false) {
+            if (!data) return;
+
+            // 直接 appendChild textNode，DOM 操作已最小化
+            receiveArea.appendChild(document.createTextNode(data));
+            receiveNodeCount++;
+
+            // 限制最大节点数，批量裁剪（用 range 一次删除，减少 reflow）
+            if (receiveNodeCount > MAX_RECEIVE_NODES) {
+                const removeCount = receiveNodeCount - MAX_RECEIVE_NODES;
+                // 用 textContent 重置比逐个 removeChild 快，但会丢失所有节点
+                // 这里仍用逐个删除但数量少（每次只删超出部分），影响可控
+                for (let i = 0; i < removeCount; i++) {
+                    if (receiveArea.firstChild) {
+                        receiveArea.removeChild(receiveArea.firstChild);
+                    }
+                }
+                receiveNodeCount = MAX_RECEIVE_NODES;
+            }
+
+            // 自动滚动：直接赋值 scrollTop，浏览器会批量处理
+            if (autoScroll.checked) {
+                receiveArea.scrollTop = receiveArea.scrollHeight;
+            }
+        }
+
+        // 刷新串口列表
+        refreshBtn.addEventListener('click', scanPorts);
+
+        // 切换接收模式
+        textModeBtn.addEventListener('click', () => {
+            receiveMode = 'text';
+            textModeBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-700 shadow-sm transition-all';
+            hexModeBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md text-slate-500 hover:text-slate-700 transition-all';
+        });
+
+        hexModeBtn.addEventListener('click', () => {
+            receiveMode = 'hex';
+            hexModeBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-700 shadow-sm transition-all';
+            textModeBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md text-slate-500 hover:text-slate-700 transition-all';
+        });
+
+        // 切换发送模式
+        sendTextBtn.addEventListener('click', () => {
+            sendMode = 'text';
+            sendTextBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-700 shadow-sm transition-all';
+            sendHexBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md text-slate-500 hover:text-slate-700 transition-all';
+        });
+
+        sendHexBtn.addEventListener('click', () => {
+            sendMode = 'hex';
+            sendHexBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md bg-white text-slate-700 shadow-sm transition-all';
+            sendTextBtn.className = 'px-2.5 py-1 text-xs font-medium rounded-md text-slate-500 hover:text-slate-700 transition-all';
+        });
+
+        // 清空接收区
+        clearReceiveBtn.addEventListener('click', () => {
+            receiveArea.innerHTML = '';
+            receiveNodeCount = 0;
+            receiveBuffer = [];
+            receiveBufferTotalLen = 0;
+            
+            if (updateTimer) {
+                cancelAnimationFrame(updateTimer);
+                updateTimer = null;
+            }
+            
+            stopLoopSend();
+        });
+
+        // 复制接收区内容
+        copyBtn.addEventListener('click', async () => {
+            try {
+                const text = receiveArea.textContent || '';
+                if (!text || text.trim().length === 0) {
+                    alert('接收区没有数据');
+                    return;
+                }
+                
+                await navigator.clipboard.writeText(text);
+                
+                const originalText = copyBtn.textContent;
+                copyBtn.textContent = '已复制!';
+                copyBtn.className = 'px-3 py-1.5 bg-green-600 text-white rounded-lg btn-hover font-medium text-xs transition-all';
+                
+                setTimeout(() => {
+                    copyBtn.textContent = originalText;
+                    copyBtn.className = 'px-3 py-1.5 bg-purple-500 text-white rounded-lg btn-hover hover:bg-purple-600 font-medium text-xs transition-all';
+                }, 2000);
+            } catch (error) {
+                alert('复制失败：' + error.message);
+            }
+        });
+
+        // 保存日志（手动保存到设置目录，使用当前时间）
+        saveLogBtn.addEventListener('click', async () => {
+            const text = receiveArea.textContent || '';
+            if (!text || text.trim().length === 0) {
+                alert('接收区没有数据');
+                return;
+            }
+            
+            if (!appSettings.saveDirectory) {
+                alert('请先在设置中配置保存目录');
+                return;
+            }
+            
+            const portName = portSelect.value || 'unknown';
+            const filename = generateFilename(portName, true);
+            
+            try {
+                const result = await invoke('save_log_file', {
+                    directory: appSettings.saveDirectory,
+                    filename: filename,
+                    content: text
+                });
+                appendSystemMessage(`[系统] ${result}\n`);
+            } catch (error) {
+                alert('保存失败: ' + error);
+            }
+        });
+
+        // 发送数据（异步，不阻塞UI）
+        async function sendData() {
+            let data = sendInput.value;
+            if (!data) return;
+
+            let sendData = data;
+            if (appendNewline.checked && sendMode === 'text') {
+                sendData += '\n';
+            }
+
+            try {
+                const result = await invoke('send_data', { data: sendData, isHex: sendMode === 'hex' });
+                
+                const ts = showTimestamp.checked ? timestampStr() : '';
+                const displayMsg = ts + `[发送] ${result}\n`;
+                appendReceiveData(displayMsg, true);
+                
+                // 实时保存发送记录（异步，不阻塞）
+                if (appSettings.autoSave) {
+                    invoke('write_log', { data: displayMsg }).catch(error => {
+                        console.error('写入发送记录失败:', error);
+                    });
+                }
+                
+                return true;
+            } catch (error) {
+                const ts = showTimestamp.checked ? timestampStr() : '';
+                appendReceiveData(ts + `[错误] ${error}\n`, true);
+                return false;
+            }
+        }
+
+        // 循环发送（异步循环，不阻塞UI）
+        async function loopSendAsync() {
+            if (!isLoopSending || !isConnected) {
+                stopLoopSend();
+                return;
+            }
+            
+            await sendData();
+            
+            if (isLoopSending && isConnected) {
+                const interval = parseInt(loopInterval.value) || 1000;
+                setTimeout(loopSendAsync, interval);
+            }
+        }
+
+        // 启动循环发送
+        function startLoopSend() {
+            if (!isConnected) {
+                alert('请先打开串口');
+                return;
+            }
+            
+            isLoopSending = true;
+            sendBtn.textContent = '停止';
+            sendBtn.className = 'px-6 py-2 bg-red-500 text-white rounded-lg btn-hover hover:bg-red-600 font-medium text-sm transition-all';
+            
+            loopSendAsync();
+        }
+
+        // 停止循环发送
+        function stopLoopSend() {
+            isLoopSending = false;
+            sendBtn.textContent = '发送';
+            sendBtn.className = 'px-6 py-2 bg-orange-500 text-white rounded-lg btn-hover hover:bg-orange-600 font-medium text-sm transition-all';
+        }
+
+        // 发送按钮点击
+        sendBtn.addEventListener('click', async () => {
+            if (isLoopSending) {
+                stopLoopSend();
+            } else if (loopSend.checked) {
+                startLoopSend();
+            } else {
+                await sendData();
+            }
+        });
+
+        // 循环发送复选框变化
+        loopSend.addEventListener('change', () => {
+            if (!loopSend.checked && isLoopSending) {
+                stopLoopSend();
+            }
+        });
+
+        // 初始化
+        scanPorts();
+        loadSettings();
+    </script>
+</body>
+</html>

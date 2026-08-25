@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+/* 自定义滚动条样式 */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+/* 自定义选择框样式 */
+select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
+    padding-right: 2.5rem;
+}
+
+/* 卡片阴影 */
+.card-shadow {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+/* 按钮悬停效果 */
+.btn-hover {
+    transition: all 0.15s ease-in-out;
+}
+.btn-hover:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* 接收区性能优化：使用 contain 隔离渲染，接收区内容变化不触发外部 reflow */
+#receive-area {
+    contain: content;        /* 隔离布局和绘制，内部变化不影响外部 */
+    overflow-anchor: none;   /* 禁用浏览器自动滚动锚定，避免额外计算 */
+}
+
+/* ====== 彩虹跑马灯（QiuWenXiong） ======
+   使用 background-clip:text + 流动渐变，配合 transform 平移做跑马灯；
+   外层做淡入淡出循环。仅用 transform/opacity，走 GPU 合成层，不触发重排。 */
+.marquee-wrap {
+    width: 90px;
+    overflow: hidden;
+    mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+    opacity: 0;
+    animation: marquee-fade 6s ease-in-out infinite;
+}
+.marquee-text {
+    display: inline-block;
+    white-space: nowrap;
+    font-size: 11px;
+    font-weight: 700;
+    background: linear-gradient(90deg,
+        #ef4444, #f97316, #facc15, #22c55e, #3b82f6, #8b5cf6, #ec4899, #ef4444);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: marquee-flow 4s linear infinite, marquee-slide 8s linear infinite;
+    will-change: transform, background-position;
+}
+/* 淡入淡出：0%→20% 淡入显示，80%→100% 淡出 */
+@keyframes marquee-fade {
+    0%, 100% { opacity: 0; }
+    20%, 80% { opacity: 1; }
+}
+/* 彩虹流动 */
+@keyframes marquee-flow {
+    0%   { background-position: 0% 50%; }
+    100% { background-position: 200% 50%; }
+}
+/* 横向滑入滑出跑马灯效果（GPU 加速，仅 transform） */
+@keyframes marquee-slide {
+    0%   { transform: translateX(90px); }
+    100% { transform: translateX(-100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .marquee-wrap, .marquee-text { animation: none; }
+    .marquee-wrap { opacity: 0.85; }
+}

@@ -1,0 +1,37 @@
+[package]
+name = "opencom"
+version = "1.0.0"
+description = "A Tauri App"
+authors = ["you"]
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "opencom_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serialport = "4.5"
+# 仅启用 tokio 实际需要的特性，避免拉入未使用的运行时模块（减小体积）
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "sync", "time", "macros", "io-util"] }
+
+# Release 构建优化：最小体积 + 移除调试符号
+[profile.release]
+opt-level = "z"      # 最小体积优化
+lto = true           # 链接时优化，跨 crate 消除死代码
+codegen-units = 1    # 单编译单元，优化更彻底（编译更慢但产物更小）
+strip = true         # 移除调试符号
+panic = "abort"      # panic 直接终止，省去 unwind 代码
+
