@@ -25,10 +25,10 @@
   --fs-ui: 14px;
   --fs-data: 15px;
   --lh-data: 1.7;
-  --fs-xs: 12px;
-  --fs-sm: 13px;
-  --fs-lg: 17px;
-  --fs-xl: 22px;
+  --fs-xs: calc(var(--fs-ui) - 2px);
+  --fs-sm: calc(var(--fs-ui) - 1px);
+  --fs-lg: calc(var(--fs-ui) + 3px);
+  --fs-xl: calc(var(--fs-ui) + 8px);
 
   --dur-1: 150ms;
   --dur-2: 220ms;
@@ -650,6 +650,7 @@ mark { background: var(--hit-bg); color: var(--hit-ink); border-radius: 2px; pad
   border-top: 1px solid var(--line);
   border-bottom: 0;
 }
+.dock.is-locked { opacity: .68; }
 .send-input {
   flex: 1 1 auto; min-width: 0;
   resize: vertical;

@@ -160,7 +160,7 @@
       <span class="vb-div" aria-hidden="true"></span>
 
       <div class="viewbar-actions">
-        <button type="button" class="btn btn-quiet btn-icon" id="btnCopy" aria-label="复制显示区全部文本" title="复制全部">
+        <button type="button" class="btn btn-quiet btn-icon" id="btnCopy" aria-label="复制当前显示区文本" title="复制当前显示">
           <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg>
         </button>
         <button type="button" class="btn btn-quiet btn-icon" id="btnSaveView" aria-label="把显示内容保存为文本文件" title="保存为文本文件">
@@ -571,7 +571,7 @@
           <div class="about">
             <img class="about-appicon" src="./src/assets/app-icon.png" alt="OpenCom 图标" width="64" height="64">
             <span class="about-name">OpenCom</span>
-            <span class="about-ver">串口调试工具 V1.0.0</span>
+            <span class="about-ver">串口调试工具 V1.0.1</span>
             <dl class="about-list">
               <div class="about-row"><dt>作者</dt><dd>丘知叶</dd></div>
               <div class="about-row"><dt>邮箱</dt><dd><a class="about-link" href="mailto:qiuzhiyei@163.com">qiuzhiyei@163.com</a></dd></div>
@@ -644,7 +644,7 @@
         <div class="cmd-editor" id="cmdEditor" hidden>
           <span class="switch-name" id="cmdEditorTitle">新增指令</span>
           <div class="form-grid">
-            <div class="form-row"><label for="cmdName">名称（≤ 8 字）</label><input class="ctl" id="cmdName" type="text" maxlength="12"></div>
+            <div class="form-row"><label for="cmdName">名称（≤ 8 字）</label><input class="ctl" id="cmdName" type="text" maxlength="8"></div>
             <div class="form-row"><label for="cmdGroupSelect">分组</label><select class="ctl" id="cmdGroupSelect"></select></div>
             <div class="form-row"><label for="cmdKind">类型</label><select class="ctl" id="cmdKind"><option value="text">文本</option><option value="hex">HEX</option><option value="action">DTR / RTS 动作</option></select></div>
             <div class="form-row"><label for="cmdEol">结束符</label><select class="ctl" id="cmdEol"><option value="">无</option><option value="crlf">\r\n</option><option value="lf">\n</option><option value="cr">\r</option></select></div>

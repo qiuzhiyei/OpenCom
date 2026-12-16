@@ -191,7 +191,8 @@ const DEFAULT_HIGHLIGHT_RULES: HighlightRule[] = [
   { id: "hl-warn", color: "warn", enabled: true, keywords: ["warn", "warning", "警告"] },
   { id: "hl-ok", color: "ok", enabled: true, keywords: ["success", "done", "成功"] }
 ];
-/* 旧版默认成功规则带 ok，会把串口日志里大量 OK 行整片染绿；加载时清掉默认规则里的 ok */
+const LEGACY_HL_OK_KEYWORDS = ["success", "ok", "done", "成功"];
+/* 旧版默认成功规则带 ok，会把串口日志里大量 OK 行整片染绿；只迁移原封未动的默认规则，用户手动加回的 ok 不受影响 */
 function normalizeHighlightRules(rules: unknown): HighlightRule[] {
   if (!Array.isArray(rules)) return DEFAULT_HIGHLIGHT_RULES.map((r) => ({ ...r, keywords: [...r.keywords] }));
   return rules
@@ -210,7 +211,9 @@ function normalizeHighlightRules(rules: unknown): HighlightRule[] {
       };
     })
     .map((r) => {
-      if (r.id === "hl-ok") r.keywords = r.keywords.filter((k) => k.toLowerCase() !== "ok");
+      if (r.id === "hl-ok" && r.keywords.join("\u0000") === LEGACY_HL_OK_KEYWORDS.join("\u0000")) {
+        r.keywords = r.keywords.filter((k) => k.toLowerCase() !== "ok");
+      }
       return r;
     });
 }
@@ -255,6 +258,53 @@ function normalizeMonoFont(value: string) {
   return Object.prototype.hasOwnProperty.call(LEGACY_MONO, value) ? LEGACY_MONO[value] : value;
 }
 
+/* 配置导入/旧版本存储都可能带非法类型，先逐项归一化再使用 */
+function normalizeCfg(raw: unknown): Cfg {
+  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+  const cfg = Object.assign({}, DEFAULTS) as Cfg;
+  const bool = (k: keyof Cfg, def: boolean) => typeof src[k] === "boolean" ? src[k] as boolean : def;
+  const num = (k: keyof Cfg, def: number, lo: number, hi: number, round = false) => {
+    const n = typeof src[k] === "number" ? src[k] as number : NaN;
+    if (!Number.isFinite(n) || n < lo || n > hi) return def;
+    return round ? Math.round(n) : n;
+  };
+  const str = (k: keyof Cfg, def: string) => typeof src[k] === "string" ? src[k] as string : def;
+  const oneOf = <T extends string>(k: keyof Cfg, allowed: readonly T[], def: T): T =>
+    allowed.includes(src[k] as T) ? src[k] as T : def;
+  const eolMap: Record<string, string> = {
+    "": "", "crlf": "\r\n", "lf": "\n", "cr": "\r", "\r\n": "\r\n", "\n": "\n", "\r": "\r"
+  };
+  const rawEol = src.defEol;
+  cfg.autoScan = bool("autoScan", cfg.autoScan);
+  cfg.autoReconnect = bool("autoReconnect", cfg.autoReconnect);
+  cfg.onlyUsable = false;
+  cfg.dtrInit = src.dtrInit === "low" ? "low" : "high";
+  cfg.rtsInit = src.rtsInit === "low" ? "low" : "high";
+  cfg.defView = oneOf("defView", ["text", "hex"] as const, cfg.defView);
+  cfg.defAutoscroll = bool("defAutoscroll", cfg.defAutoscroll);
+  cfg.defEnc = oneOf("defEnc", ["auto", "utf-8", "gb18030"] as const, cfg.defEnc);
+  cfg.maxLines = num("maxLines", cfg.maxLines, 50, 200000, true);
+  cfg.unlimited = bool("unlimited", cfg.unlimited);
+  cfg.distinct = bool("distinct", cfg.distinct);
+  cfg.showFno = bool("showFno", cfg.showFno);
+  cfg.caseSensitive = bool("caseSensitive", cfg.caseSensitive);
+  cfg.highlightOn = bool("highlightOn", cfg.highlightOn);
+  cfg.highlightRules = normalizeHighlightRules(src.highlightRules);
+  cfg.defSendMode = oneOf("defSendMode", ["text", "hex"] as const, cfg.defSendMode);
+  cfg.defEol = typeof rawEol === "string" && eolMap[rawEol] !== undefined ? eolMap[rawEol] : cfg.defEol;
+  cfg.loopInterval = num("loopInterval", cfg.loopInterval, 20, 600000, true);
+  cfg.logDir = str("logDir", cfg.logDir);
+  cfg.logNameFmt = oneOf("logNameFmt", ["port_time", "time_port", "time", "port"] as const, cfg.logNameFmt);
+  cfg.theme = oneOf("theme", ["dark", "light", "sage", "system"] as const, cfg.theme);
+  cfg.monoFont = normalizeMonoFont(str("monoFont", ""));
+  cfg.dataSize = num("dataSize", cfg.dataSize, 12, 22, true);
+  cfg.uiSize = num("uiSize", cfg.uiSize, 12, 18, true);
+  cfg.lineHeight = num("lineHeight", cfg.lineHeight, 1.2, 2.2);
+  cfg.density = oneOf("density", ["compact", "standard", "relaxed"] as const, cfg.density);
+  cfg.rememberWindow = bool("rememberWindow", cfg.rememberWindow);
+  return cfg;
+}
+
 const DEFAULT_COMMANDS: CommandItem[] = [
   { id: "net1", name: "SIM状态", group: "网络", kind: "text", eol: "\r\n", content: "AT+CPIN?" },
   { id: "net2", name: "信号质量", group: "网络", kind: "text", eol: "\r\n", content: "AT+CSQ" },
@@ -283,9 +333,7 @@ function isRetiredDefault(c: CommandItem) {
 
 /* ---------- 全局状态 ---------- */
 const saved = loadStore();
-const initialCfg = Object.assign({}, DEFAULTS, saved && saved.cfg ? saved.cfg : {}) as Cfg;
-initialCfg.monoFont = normalizeMonoFont(initialCfg.monoFont);
-initialCfg.highlightRules = normalizeHighlightRules(initialCfg.highlightRules);
+const initialCfg = normalizeCfg(saved && saved.cfg ? saved.cfg : null);
 
 const savedCommands = saved && Array.isArray(saved.commands) ? saved.commands : null;
 const savedDefaultsVersion = saved && typeof saved.defaultsVersion === "number" ? saved.defaultsVersion : 0;
@@ -426,8 +474,9 @@ async function rescan(announce: boolean) {
     if (wait) await new Promise((r) => setTimeout(r, wait));
     state.ports = ports.map((p) => ({ id: p.id, desc: p.desc, status: "ok" as const }));
     state.scanned = true;
+    if (!state.connected) state.connError = "";
   } catch (e) {
-    state.ports = [];
+    if (!state.connected) state.ports = [];
     state.scanned = true;
     scanError = String(e);
   } finally {
@@ -472,8 +521,17 @@ function renderPorts() {
       sel.appendChild(o);
     });
   }
-  if (list.some((p) => p.id === prev)) { sel.value = prev; }
-  else { state.port = sel.value || ""; }
+  if (state.connected && prev && !list.some((p) => p.id === prev)) {
+    const o = document.createElement("option");
+    o.value = prev;
+    o.textContent = prev + "（当前连接）";
+    sel.appendChild(o);
+    sel.value = prev;
+  } else if (list.some((p) => p.id === prev)) {
+    sel.value = prev;
+  } else if (!state.connected) {
+    state.port = sel.value || "";
+  }
   sel.disabled = state.connected || list.length === 0;
   $<HTMLButtonElement>("btnOpen").disabled = state.scanning || (!state.connected && !state.port);
 }
@@ -529,6 +587,26 @@ function addEntry(en: Entry) {
 /* 串口读取按小块返回，这里按换行重组后再成帧，避免一行日志被拆成多条 */
 let rxPending = new Uint8Array(0);
 let rxFlushTimer: number | null = null;
+let opening = false;
+let openingRx: Uint8Array[] = [];
+let logOpening = false;
+let resumeLogAfterReconnect = false;
+let closingApp = false;
+
+function beginOpenBuffer() {
+  opening = true;
+  openingRx = [];
+}
+function takeOpenBuffer() {
+  opening = false;
+  const out = openingRx;
+  openingRx = [];
+  return out;
+}
+function clearOpenBuffer() {
+  opening = false;
+  openingRx = [];
+}
 
 function cancelRxFlush() {
   if (rxFlushTimer !== null) { window.clearTimeout(rxFlushTimer); rxFlushTimer = null; }
@@ -543,7 +621,11 @@ function scheduleRxFlush() {
 }
 
 function handleSerialData(bytes: Uint8Array) {
-  if (!state.connected || !bytes.length) return;
+  if (!bytes.length) return;
+  if (!state.connected) {
+    if (opening && openingRx.length < 128) openingRx.push(bytes.slice());
+    return;
+  }
   state.stats.rx += bytes.length;
   state.rxWindow.push({ t: Date.now(), n: bytes.length });
   state.lastRxAt = Date.now();
@@ -869,7 +951,7 @@ function renderGroup(en: Entry, count: number) {
   const wrap = document.createElement("div");
   const text = entryText(en);
   const hl = highlightClassFor(text);
-  wrap.className = "entry entry-rx entry-merged" + (hl ? " " + hl : "");
+  wrap.className = "entry entry-rx entry-merged" + (hl ? " " + hl : "") + (en.trigger ? " entry-trigger" : "");
   wrap.dataset.id = en.id;
   wrap.dataset.group = en.id;
   wrap.title = "连续 " + count + " 帧相同，点击展开";
@@ -1117,10 +1199,7 @@ function syncTriggerArm() {
 }
 function checkTrigger(en: Entry) {
   if (!state.triggerArmed || !state.query || en.kind !== "rx" || !state.typeFilter.rx) return;
-  const text = entryText(en, false);
-  const hay = state.cfg.caseSensitive ? text : text.toLowerCase();
-  const needle = state.cfg.caseSensitive ? state.query : state.query.toLowerCase();
-  if (!hay.includes(needle)) return;
+  if (!matchesText(en, false)) return;
   state.triggerArmed = false;
   syncTriggerArm();
   en.trigger = true;
@@ -1149,6 +1228,7 @@ function matchesText(en: Entry, cache = true) {
 
 /* ---------- 连接状态机 ---------- */
 async function openPort() {
+  if (opening) return;
   if (state.connected) {
     try { await invoke("close_serial"); } catch { /* 已断开 */ }
     setConnected(false);
@@ -1156,14 +1236,17 @@ async function openPort() {
     return;
   }
   cancelReconnect();
+  resumeLogAfterReconnect = false;
   const p = state.ports.find((x) => x.id === state.port);
   if (!p) {
     failOpen("端口不存在", "端口 " + (state.port || "(未选择)") + " 不存在，设备可能已被拔出。请刷新串口列表，确认设备仍在列表中后再打开。");
     return;
   }
+  beginOpenBuffer();
   try {
     await invoke("open_serial", { config: openConfig() });
   } catch (e) {
+    clearOpenBuffer();
     const msg = String(e);
     if (/access is denied|拒绝访问|permission denied|另一个程序/i.test(msg)) {
       failOpen("端口被占用", p.id + " 正被其他程序占用（如另一个串口工具或烧录软件）。请关闭占用该端口的程序后重试。");
@@ -1172,8 +1255,10 @@ async function openPort() {
     }
     return;
   }
+  const buffered = takeOpenBuffer();
   state.connError = "";
   setConnected(true);
+  for (const chunk of buffered) handleSerialData(chunk);
 }
 
 function setConnected(on: boolean) {
@@ -1192,6 +1277,7 @@ function setConnected(on: boolean) {
     state.rts = state.cfg.rtsInit === "high";
     pushSys("串口已打开 · " + state.port + " · " + state.baud + " bps · " + paramText());
   } else {
+    if (opening) clearOpenBuffer();
     flushPendingRx(true);
     stopLoop("串口已关闭");
     stopFile("串口已关闭");
@@ -1223,6 +1309,7 @@ function markDirty() {
 
 function onDeviceLost(reason: string) {
   if (!state.connected) return;
+  const wasLogging = state.log.on;
   state.connError = "设备掉线";
   void invoke("close_serial").catch(() => { /* 已断开 */ });
   setConnected(false);
@@ -1230,9 +1317,11 @@ function onDeviceLost(reason: string) {
   toast("err", "设备掉线", reason + "，已停止所有发送任务。");
   syncAll();
   if (state.cfg.autoReconnect) {
+    resumeLogAfterReconnect = wasLogging;
     pushSys("正在尝试自动重连…");
     scheduleReconnect();
   } else {
+    resumeLogAfterReconnect = false;
     pushSys("自动重连已关闭，请手动点击「打开串口」。");
   }
 }
@@ -1250,17 +1339,25 @@ function scheduleReconnect() {
   state.reconnectLeft = 15;
   const tick = async () => {
     state.timers.reconnect = null;
-    if (state.connected || !state.cfg.autoReconnect) return;
+    if (state.connected) return;
+    if (!state.cfg.autoReconnect) { resumeLogAfterReconnect = false; return; }
+    if (opening) return;
+    beginOpenBuffer();
     try {
       await invoke("open_serial", { config: openConfig() });
+      const buffered = takeOpenBuffer();
       state.connError = "";
       setConnected(true);
+      for (const chunk of buffered) handleSerialData(chunk);
       pushSys("自动重连成功");
       toast("ok", "已自动重连", "");
+      if (resumeLogAfterReconnect) { resumeLogAfterReconnect = false; void startLog(); }
       return;
     } catch {
+      clearOpenBuffer();
       state.reconnectLeft--;
       if (state.reconnectLeft <= 0) {
+        resumeLogAfterReconnect = false;
         pushSys("自动重连失败：设备未重新出现。请检查连接后手动打开串口。", true);
         return;
       }
@@ -1368,9 +1465,9 @@ function recallHistory(dir: number) {
   el.setSelectionRange(el.value.length, el.value.length);
 }
 
-async function doSend(fromLoop: boolean): Promise<boolean> {
+async function doSend(fromLoop: boolean, fixed?: Payload): Promise<boolean> {
   if (!state.connected) { toast("warn", "串口未连接", ""); return false; }
-  const p = currentPayload();
+  const p = fixed || currentPayload();
   if (p.empty) { if (!fromLoop) nudgeEmpty(); return false; }
   if (p.err) { sendError(p.err); return false; }
   sendError("");
@@ -1397,6 +1494,7 @@ function startLoop() {
   const p = currentPayload();
   if (p.empty) { nudgeEmpty(); return; }
   if (p.err) { sendError(p.err); return; }
+  const payload = p;
   state.loop.on = true; state.loop.sent = 0; state.loop.limit = limit; state.loop.interval = interval;
   $<HTMLInputElement>("loopInterval").disabled = true;
   $<HTMLInputElement>("loopCount").disabled = true;
@@ -1409,7 +1507,7 @@ function startLoop() {
     if (!state.connected) { stopLoop("串口已断开"); return; }
     state.loop.busy = true;
     let ok = false;
-    try { ok = await doSend(true); } finally { state.loop.busy = false; }
+    try { ok = await doSend(true, payload); } finally { state.loop.busy = false; }
     if (!state.loop.on) return;
     if (ok) {
       state.loop.sent++;
@@ -1453,11 +1551,13 @@ function renderLoop() {
 /* ---------- 文件发送 ---------- */
 function startFileSend() {
   const f = state.file;
+  if (f.on) return;
   if (!f.buf || !f.buf.length) { $("fileErr").hidden = false; $("fileErr").textContent = "请先选择文件，或载入示例固件片段。"; return; }
   if (!state.connected) { $("fileErr").hidden = false; $("fileErr").textContent = "串口未连接，无法发送文件。"; return; }
   $("fileErr").hidden = true;
   f.chunk = parseInt($<HTMLSelectElement>("fileChunk").value, 10) || 512;
-  f.gap = clamp(parseInt($<HTMLInputElement>("fileGap").value, 10) || 20, 0, 2000);
+  const gapRaw = parseInt($<HTMLInputElement>("fileGap").value, 10);
+  f.gap = Number.isNaN(gapRaw) ? 20 : clamp(gapRaw, 0, 2000);
   f.on = true; f.sent = 0;
   closeDialog($<HTMLDialogElement>("dlgFile"));
   $("fileBar").hidden = false;
@@ -1527,28 +1627,35 @@ function logFileName() {
   return base + ".log";
 }
 async function startLog() {
-  if (state.log.on) return;
-  if (!state.cfg.logDir.trim()) {
-    pushSys("日志写入失败：保存目录为空，请在设置 › 日志中指定目录。", true);
-    toast("err", "日志写入失败", "保存目录为空。");
-    return;
-  }
-  const name = logFileName();
-  const path = joinPath(state.cfg.logDir.trim(), name);
-  await closeLogFile();
+  if (state.log.on || logOpening) return;
+  logOpening = true;
+  syncLog();
   try {
-    await invoke("log_open", { path });
-  } catch (e) {
-    pushSys("日志写入失败：" + String(e), true);
-    toast("err", "日志写入失败", String(e));
-    return;
+    if (!state.cfg.logDir.trim()) {
+      pushSys("日志写入失败：保存目录为空，请在设置 › 日志中指定目录。", true);
+      toast("err", "日志写入失败", "保存目录为空。");
+      return;
+    }
+    const name = logFileName();
+    const path = joinPath(state.cfg.logDir.trim(), name);
+    await closeLogFile();
+    try {
+      await invoke("log_open", { path });
+    } catch (e) {
+      pushSys("日志写入失败：" + String(e), true);
+      toast("err", "日志写入失败", String(e));
+      return;
+    }
+    pendingLogLines = [];
+    state.log.on = true;
+    state.log.name = name;
+    state.log.bytes = 0;
+    pushSys("实时日志已开启 · " + path);
+    syncAll();
+  } finally {
+    logOpening = false;
+    syncLog();
   }
-  pendingLogLines = [];
-  state.log.on = true;
-  state.log.name = name;
-  state.log.bytes = 0;
-  pushSys("实时日志已开启 · " + path);
-  syncAll();
 }
 
 /* 实时保存 = 显示区镜像：按类型开关、时间戳开关与文本/HEX 视图写入 */
@@ -1617,6 +1724,7 @@ function writeLogText(text: string) {
 }
 
 async function closeLogFile() {
+  if (logFlushTimer !== null) { window.clearTimeout(logFlushTimer); logFlushTimer = null; }
   try { await logChain; } catch { /* 忽略 */ }
   logBusy = false;
   if (pendingLogLines.length) {
@@ -1676,44 +1784,86 @@ function legacyCopy(text: string) {
     return ok;
   } catch { return false; }
 }
+/* 显示区是 flex 行，浏览器原生复制会在 时间戳 / RX / 正文 之间插换行；选中复制时按行重新拼回一行 */
+function selectionCopyText(): string | null {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+  const pane = $("dataPane");
+  const range = sel.getRangeAt(0);
+  if (!pane.contains(range.commonAncestorContainer)) return null;
+  const frag = range.cloneContents();
+  const lines = frag.querySelectorAll(".line");
+  const noTs = pane.classList.contains("pane-nots");
+  const noFno = pane.classList.contains("pane-nofno");
+  const lineText = (children: ArrayLike<Element>) => {
+    const parts: string[] = [];
+    for (const child of Array.from(children)) {
+      if (noFno && child.classList.contains("fno")) continue;
+      if (noTs && child.classList.contains("ts")) continue;
+      let text = "";
+      if (child.classList.contains("payload")) {
+        const badge = child.querySelector(".merge-badge");
+        if (badge) {
+          const copy = child.cloneNode(true) as HTMLElement;
+          copy.querySelector(".merge-badge")?.remove();
+          text = (copy.textContent || "").replace(/\s+$/, "") + " " + (badge.textContent || "");
+        } else {
+          text = (child.textContent || "").replace(/\s+$/, "");
+        }
+      } else {
+        text = (child.textContent || "").trim();
+      }
+      if (text) parts.push(text);
+    }
+    return parts.join(" ");
+  };
+  if (lines.length) {
+    const out: string[] = [];
+    for (const line of Array.from(lines)) {
+      const text = lineText(line.children);
+      if (text) out.push(text);
+    }
+    return out.length ? out.join("\n") : null;
+  }
+  const cols = Array.from(frag.children).filter((el) =>
+    el.classList.contains("fno") || el.classList.contains("ts") || el.classList.contains("dir") || el.classList.contains("payload")
+  );
+  if (cols.length < 2) return null;
+  return lineText(cols) || null;
+}
 
 let exporting = false;
-function exportHead() {
-  return "# OpenCom 串口调试工具 · 显示区导出\r\n# " + (state.port || "未连接") + " · " + state.baud + " bps · " + paramText() +
-    "\r\n# 导出时间 " + new Date().toLocaleString("zh-CN") + " · 显示方式 " + (state.view === "hex" ? "HEX" : "文本") + "\r\n\r\n";
-}
-function exportLine(en: Entry) {
-  const tag = en.kind === "rx" ? "RX" : en.kind === "tx" ? "TX" : en.kind === "err" ? "ERR" : "SYS";
-  const ts = stamp(en.t);
-  if (state.view === "hex" && en.bytes) {
-    return hexRows(en.bytes).map((r, i) => (i === 0 ? ts + " " + tag + " " : " ".repeat(16)) + r.off + "  " + r.hex).join("\r\n");
+function viewRange() {
+  const len = state.entries.length;
+  let from = 0;
+  let to = len;
+  if (state.cfg.unlimited) {
+    from = Math.min(winStart, len);
+    to = Math.min(winEnd, len);
+    if (to <= from) {
+      to = len;
+      from = Math.max(0, len - windowLines());
+    }
   }
-  return ts + " " + tag + " " + entryText(en, false);
+  return { from, to };
 }
-async function buildViewText(): Promise<{ text: string; count: number }> {
-  const head = exportHead();
-  const list = state.entries.slice();
+function buildViewText(): { text: string; count: number } {
+  const { from, to } = viewRange();
   const parts: string[] = [];
   let count = 0;
-  let i = 0;
-  const end = list.length;
-  while (i < end) {
-    const stop = Math.min(end, i + 2000);
-    for (; i < stop; i++) {
-      const en = list[i];
-      if (!passes(en)) continue;
-      count++;
-      parts.push(exportLine(en));
-    }
-    if (i < end) await new Promise((r) => setTimeout(r, 0));
+  for (let i = from; i < to; i++) {
+    const en = state.entries[i];
+    if (!passes(en)) continue;
+    count++;
+    parts.push(logLine(en));
   }
-  return { text: head + parts.join("\r\n") + "\r\n", count };
+  return { text: parts.length ? parts.join("\n") + "\n" : "", count };
 }
 async function saveViewStream(path: string) {
-  const list = state.entries.slice();
+  const { from, to } = viewRange();
+  const list = state.entries.slice(from, to);
   await invoke("export_open", { path });
   try {
-    await invoke("export_write", { text: exportHead() });
     let buf: string[] = [];
     let i = 0;
     const end = list.length;
@@ -1721,10 +1871,10 @@ async function saveViewStream(path: string) {
       const stop = Math.min(end, i + 2000);
       for (; i < stop; i++) {
         const en = list[i];
-        if (passes(en)) buf.push(exportLine(en));
+        if (passes(en)) buf.push(logLine(en));
       }
       if (buf.length) {
-        await invoke("export_write", { text: buf.join("\r\n") + "\r\n" });
+        await invoke("export_write", { text: buf.join("\n") + "\n" });
         buf = [];
       }
       if (i < end) await new Promise((r) => setTimeout(r, 0));
@@ -1797,10 +1947,11 @@ async function runCommand(id: string) {
     }
     return;
   }
-  const bytes = c.kind === "hex" ? (parseHex(c.content) || new Uint8Array(0)) : enc.encode(c.content);
   const tail = enc.encode(c.eol);
-  const all = new Uint8Array(bytes.length + tail.length);
-  all.set(bytes, 0); all.set(tail, bytes.length);
+  const body = c.kind === "hex" ? parseHex(c.content) : enc.encode(c.content);
+  if (!body) { toast("err", "发送失败", "指令的 HEX 内容格式不正确"); return; }
+  const all = new Uint8Array(body.length + tail.length);
+  all.set(body, 0); all.set(tail, body.length);
   try {
     await invoke("write_data", { bytes: Array.from(all) });
     state.stats.tx += all.length;
@@ -2045,24 +2196,28 @@ async function importCommands() {
     const obj = data && typeof data === "object" && !Array.isArray(data) ? data as { commands?: unknown; groups?: unknown } : null;
     const arr = Array.isArray(data) ? data : obj?.commands;
     if (!Array.isArray(arr)) throw new Error("bad");
-    const clean: CommandItem[] = (arr as unknown[])
-      .filter((c) => !!c && typeof c === "object")
-      .map((c) => c as Record<string, unknown>)
-      .filter((c) => typeof c.name === "string" && c.content !== undefined)
-      .map((c, i) => ({
-        id: "i" + Date.now() + "_" + i,
-        name: String(c.name).slice(0, 8),
-        group: String(c.group || "导入"),
-        kind: c.kind === "hex" ? "hex" : c.kind === "action" ? "action" : "text",
-        eol: typeof c.eol === "string" ? c.eol : "\r\n",
-        content: String(c.content)
-      }));
+    const clean: CommandItem[] = [];
+    (arr as unknown[]).forEach((item, i) => {
+      if (!item || typeof item !== "object") return;
+      const c = item as Record<string, unknown>;
+      if (typeof c.name !== "string" || c.content === undefined) return;
+      const name = c.name.trim().slice(0, 8);
+      if (!name) return;
+      const kind: CommandItem["kind"] = c.kind === "hex" ? "hex" : c.kind === "action" ? "action" : "text";
+      const content = String(c.content);
+      if (kind === "hex" && !parseHex(content)) return;
+      const rawGroup = String(c.group || "导入").trim() || "导入";
+      const group = rawGroup === "全部" ? "导入" : rawGroup;
+      const rawEol = typeof c.eol === "string" ? c.eol : "\r\n";
+      const eol = rawEol === "crlf" ? "\r\n" : rawEol === "lf" ? "\n" : rawEol === "cr" ? "\r" : rawEol;
+      clean.push({ id: "i" + Date.now() + "_" + i, name, group, kind, eol, content });
+    });
     if (!clean.length) throw new Error("empty");
     if (obj && Array.isArray(obj.groups)) {
       obj.groups.forEach((g) => {
         if (typeof g !== "string") return;
         const name = g.trim();
-        if (name && !state.groups.includes(name)) state.groups.push(name);
+        if (name && name !== "全部" && !state.groups.includes(name)) state.groups.push(name);
       });
     }
     clean.forEach((c) => { if (!state.groups.includes(c.group)) state.groups.push(c.group); });
@@ -2072,7 +2227,7 @@ async function importCommands() {
     renderCmdList();
     toast("ok", "指令已导入", clean.length + " 条");
   } catch {
-    toast("err", "导入失败", "文件不是有效的 OpenCom 指令 JSON。");
+    toast("err", "导入失败", "文件不是有效的 OpenCom 指令 JSON，或 HEX 内容格式不正确。");
   }
 }
 
@@ -2135,17 +2290,29 @@ function syncDock() {
   });
   $("dock").classList.toggle("is-locked", !on);
   $<HTMLButtonElement>("btnFileAbort").disabled = !state.file.on;
+  const fileOn = state.file.on;
+  $<HTMLButtonElement>("btnFileSend").disabled = !on || fileOn;
+  const pick = document.getElementById("btnPickFile") as HTMLButtonElement | null;
+  if (pick) pick.disabled = fileOn;
+  const sample = document.getElementById("btnSampleFile") as HTMLButtonElement | null;
+  if (sample) sample.disabled = fileOn;
+  const start = document.getElementById("btnFileStart") as HTMLButtonElement | null;
+  if (start) start.disabled = !on || fileOn || !state.file.buf || !state.file.total;
 }
 
 function syncLog() {
-  const b = $("btnLogToggle");
+  const b = $<HTMLButtonElement>("btnLogToggle");
+  b.disabled = logOpening;
   b.setAttribute("aria-pressed", state.log.on ? "true" : "false");
-  $("logText").textContent = state.log.on ? "实时保存 · 写入中" : "实时保存 · 关";
+  $("logText").textContent = state.log.on ? "实时保存 · 写入中" : logOpening ? "日志开启中…" : "实时保存 · 关";
   $("logFile").textContent = state.log.on ? fmtBytes(state.log.bytes) : "";
   $("logFile").hidden = !state.log.on;
   b.title = state.log.on ? "正在写入 " + state.log.name + "（点击关闭）" : "开启实时保存";
-  const sw1 = document.getElementById("swLiveLog");
-  if (sw1) sw1.setAttribute("aria-checked", state.log.on ? "true" : "false");
+  const sw1 = document.getElementById("swLiveLog") as HTMLButtonElement | null;
+  if (sw1) {
+    sw1.disabled = logOpening;
+    sw1.setAttribute("aria-checked", state.log.on ? "true" : "false");
+  }
 }
 
 function syncAll() {
@@ -2287,6 +2454,16 @@ function applySettingsToUI() {
   $<HTMLTextAreaElement>("sendInput").placeholder = state.sendMode === "hex"
     ? "十六进制字节，例如 01 03 00 00 00 02 C4 0B"
     : "输入内容，Enter 发送 · Shift+Enter 换行";
+  const only = document.getElementById("swOnlyUsable") as HTMLButtonElement | null;
+  if (only) {
+    only.disabled = true;
+    only.title = "当前版本不检测端口占用，暂时无法只显示可用串口";
+  }
+  const lang = document.getElementById("setLang") as HTMLSelectElement | null;
+  if (lang) {
+    lang.disabled = true;
+    lang.title = "当前仅支持中文界面";
+  }
 }
 
 function renderHighlightRules() {
@@ -2358,8 +2535,7 @@ function resetViewState() {
 }
 
 function resetAllSettings() {
-  state.cfg = Object.assign({}, DEFAULTS) as Cfg;
-  state.cfg.highlightRules = normalizeHighlightRules(state.cfg.highlightRules);
+  state.cfg = normalizeCfg(DEFAULTS);
   state.view = state.cfg.defView;
   state.encoding = state.cfg.defEnc;
   state.sendMode = state.cfg.defSendMode;
@@ -2371,6 +2547,7 @@ function resetAllSettings() {
   renderHighlightRules();
   rebuildHighlightRules();
   renderPorts();
+  trimEntries(true);
   renderAll();
   syncAll();
   toast("ok", "已恢复默认设置", "");
@@ -2483,6 +2660,7 @@ function bindEvents() {
   $("btnRescan").addEventListener("click", () => { void rescan(true); });
   $<HTMLSelectElement>("portSelect").addEventListener("change", (e) => {
     state.port = (e.target as HTMLSelectElement).value;
+    if (!state.connected) state.connError = "";
     markDirty(); syncAll();
   });
   $<HTMLSelectElement>("baudSelect").addEventListener("change", (e) => {
@@ -2500,6 +2678,8 @@ function bindEvents() {
   $("btnFailRetry").addEventListener("click", () => { closeDialog($<HTMLDialogElement>("dlgOpenFail")); void openPort(); });
   $("btnFailRescan").addEventListener("click", () => { closeDialog($<HTMLDialogElement>("dlgOpenFail")); void rescan(true); });
   $("btnReopen").addEventListener("click", () => {
+    if (state.stopBits === 1.5) { toast("err", "参数不支持", "当前串口后端不支持 1.5 停止位，请选择 1 或 2。"); return; }
+    if (state.parity === "mark" || state.parity === "space") { toast("err", "参数不支持", "当前串口后端不支持 Mark / Space 校验。"); return; }
     void (async () => {
       try { await invoke("close_serial"); } catch { /* 已断开 */ }
       setConnected(false);
@@ -2624,7 +2804,7 @@ function bindEvents() {
       if (exporting) return;
       exporting = true;
       try {
-        const { text, count } = await buildViewText();
+        const { text, count } = buildViewText();
         const ok = await copyText(text);
         if (ok) toast("ok", "已复制", fmtNum(count) + " 行");
         else toast("err", "复制失败", "请改用「保存为文本」");
@@ -2688,17 +2868,21 @@ function bindEvents() {
   });
   $("btnCmdManage").addEventListener("click", (e) => {
     hideGroupMenu();
+    state.editingCmdId = null;
+    showCmdEditor(false);
     renderCmdGroups();
     renderCmdList();
     openDialog($<HTMLDialogElement>("dlgCmd"), e.currentTarget as HTMLElement, $("btnCmdAdd"));
   });
   $("btnFileSend").addEventListener("click", (e) => {
+    if (state.file.on) return;
     $("fileErr").hidden = true;
     openDialog($<HTMLDialogElement>("dlgFile"), e.currentTarget as HTMLElement, $("btnPickFile"));
   });
 
   /* 文件发送弹层 */
   $("btnPickFile").addEventListener("click", () => {
+    if (state.file.on) return;
     void (async () => {
       $("fileErr").hidden = true;
       try {
@@ -2710,7 +2894,7 @@ function bindEvents() {
         state.file.name = name;
         state.file.total = state.file.buf.length;
         $("fileInfo").textContent = name + " · " + fmtBytes(state.file.total);
-        $<HTMLButtonElement>("btnFileStart").disabled = false;
+        $<HTMLButtonElement>("btnFileStart").disabled = !state.file.total;
       } catch (e) {
         $("fileErr").hidden = false;
         $("fileErr").textContent = String(e);
@@ -2718,6 +2902,7 @@ function bindEvents() {
     })();
   });
   $("btnSampleFile").addEventListener("click", () => {
+    if (state.file.on) return;
     const n = 1280;
     const buf = new Uint8Array(n);
     for (let i = 0; i < n; i++) buf[i] = (i * 37 + (i >> 3) * 11) & 0xFF;
@@ -2737,7 +2922,10 @@ function bindEvents() {
     pushSys("统计数据已清零");
     toast("info", "统计已清零", "");
   });
-  $("btnLogToggle").addEventListener("click", () => { state.log.on ? stopLog() : void startLog(); });
+  $("btnLogToggle").addEventListener("click", () => {
+    resumeLogAfterReconnect = false;
+    if (state.log.on) stopLog(); else void startLog();
+  });
 
   async function openLogDir() {
     const dir = state.cfg.logDir.trim();
@@ -2875,6 +3063,8 @@ function bindEvents() {
   bindVal("setDefSendMode", "defSendMode", () => { state.sendMode = state.cfg.defSendMode; applySettingsToUI(); });
   bindVal("setDefEol", "defEol", () => { state.eol = state.cfg.defEol; applySettingsToUI(); });
   bindVal("setLoopInterval", "loopInterval", () => {
+    state.cfg.loopInterval = clamp(parseInt($<HTMLInputElement>("setLoopInterval").value, 10) || 1000, 20, 600000);
+    persist();
     if (!state.loop.on) $<HTMLInputElement>("loopInterval").value = String(state.cfg.loopInterval);
   }, true);
   bindVal("setMaxLines", "maxLines", () => {
@@ -2933,7 +3123,10 @@ function bindEvents() {
   });
   bindVal("setLogDir", "logDir", syncLog);
   bindVal("setLogName", "logNameFmt");
-  $("swLiveLog").addEventListener("click", () => { state.log.on ? stopLog() : void startLog(); });
+  $("swLiveLog").addEventListener("click", () => {
+    resumeLogAfterReconnect = false;
+    if (state.log.on) stopLog(); else void startLog();
+  });
   bindVal("setTheme", "theme", applyLook);
   bindVal("setMonoFont", "monoFont", applyLook);
   bindVal("setDensity", "density", applyLook);
@@ -2972,17 +3165,16 @@ function bindEvents() {
       try {
         const picked = await pickOpenText("导入配置", "JSON 文件", ["json"]);
         if (!picked) return;
-        const data = JSON.parse(picked.text) as { cfg?: Partial<Cfg> };
-        if (!data || typeof data.cfg !== "object") throw new Error("bad");
-        state.cfg = Object.assign({}, DEFAULTS, data.cfg) as Cfg;
-        state.cfg.monoFont = normalizeMonoFont(state.cfg.monoFont);
-        state.cfg.highlightRules = normalizeHighlightRules(state.cfg.highlightRules);
+        const parsed = JSON.parse(picked.text.replace(/^\uFEFF/, "")) as unknown;
+        const obj = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as { cfg?: unknown } : null;
+        if (!obj || !obj.cfg || typeof obj.cfg !== "object" || Array.isArray(obj.cfg)) throw new Error("bad");
+        state.cfg = normalizeCfg(obj.cfg);
         state.view = state.cfg.defView; state.encoding = state.cfg.defEnc;
         state.sendMode = state.cfg.defSendMode; state.eol = state.cfg.defEol;
         resetViewState();
         renderHighlightRules();
         rebuildHighlightRules();
-        persist(); applyLook(); applySettingsToUI(); renderPorts(); renderAll(); syncAll();
+        persist(); applyLook(); applySettingsToUI(); renderPorts(); trimEntries(true); renderAll(); syncAll();
         toast("ok", "配置已导入", "");
       } catch {
         toast("err", "导入失败", "文件不是有效的 OpenCom 配置 JSON。");
@@ -3017,6 +3209,13 @@ function bindEvents() {
         else renderAll();
       }
     }
+  });
+
+  document.addEventListener("copy", (e) => {
+    const text = selectionCopyText();
+    if (text === null) return;
+    e.preventDefault();
+    e.clipboardData?.setData("text/plain", text);
   });
 }
 
@@ -3057,6 +3256,14 @@ async function init() {
   if (appWindow) {
     void appWindow.onResized(() => scheduleWindowSave()).catch(() => { /* 忽略 */ });
     void appWindow.onMoved(() => scheduleWindowSave()).catch(() => { /* 忽略 */ });
+    void appWindow.onCloseRequested(async (event) => {
+      if (closingApp) return;
+      if (!state.log.on && !logOpening && !logBusy && !pendingLogLines.length) return;
+      event.preventDefault();
+      closingApp = true;
+      state.log.on = false;
+      try { await closeLogFile(); } finally { try { await appWindow.destroy(); } catch { /* 关闭失败 */ } }
+    }).catch(() => { /* 忽略 */ });
     await restoreWindowGeometry();
   }
 

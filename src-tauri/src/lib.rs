@@ -15,6 +15,7 @@ use tauri_plugin_opener::OpenerExt;
 struct SerialInner {
     writer: Option<Box<dyn SerialPort>>,
     stop: Option<Arc<AtomicBool>>,
+    reader: Option<std::thread::JoinHandle<()>>,
 }
 
 #[derive(Default)]
@@ -46,6 +47,9 @@ struct PortItem {
 fn close_inner(inner: &mut SerialInner) {
     if let Some(flag) = inner.stop.take() {
         flag.store(true, Ordering::Relaxed);
+    }
+    if let Some(handle) = inner.reader.take() {
+        let _ = handle.join();
     }
     inner.writer.take();
 }
@@ -102,7 +106,6 @@ fn list_ports() -> Result<Vec<PortItem>, String> {
 #[tauri::command]
 fn open_serial(app: AppHandle, state: State<SerialState>, config: OpenConfig) -> Result<(), String> {
     let mut inner = state.0.lock().map_err(|_| "串口状态锁定失败".to_string())?;
-    close_inner(&mut inner);
 
     let data_bits = match config.data_bits {
         5 => DataBits::Five,
@@ -128,6 +131,7 @@ fn open_serial(app: AppHandle, state: State<SerialState>, config: OpenConfig) ->
         _ => FlowControl::None,
     };
 
+    close_inner(&mut inner);
     let mut port = serialport::new(&config.port, config.baud)
         .data_bits(data_bits)
         .stop_bits(stop_bits)
@@ -144,7 +148,7 @@ fn open_serial(app: AppHandle, state: State<SerialState>, config: OpenConfig) ->
     let stop = Arc::new(AtomicBool::new(false));
     let thread_stop = stop.clone();
 
-    std::thread::spawn(move || {
+    let reader_handle = std::thread::spawn(move || {
         let mut reader = reader_port;
         let mut buf = [0u8; 8192];
         loop {
@@ -154,6 +158,9 @@ fn open_serial(app: AppHandle, state: State<SerialState>, config: OpenConfig) ->
             match reader.read(&mut buf) {
                 Ok(0) => {}
                 Ok(n) => {
+                    if thread_stop.load(Ordering::Relaxed) {
+                        break;
+                    }
                     let _ = app.emit("serial-data", buf[..n].to_vec());
                 }
                 Err(ref e) if e.kind() == std::io::ErrorKind::TimedOut => {}
@@ -169,6 +176,7 @@ fn open_serial(app: AppHandle, state: State<SerialState>, config: OpenConfig) ->
 
     inner.writer = Some(port);
     inner.stop = Some(stop);
+    inner.reader = Some(reader_handle);
     Ok(())
 }
 
@@ -183,8 +191,7 @@ fn close_serial(state: State<SerialState>) -> Result<(), String> {
 fn write_data(state: State<SerialState>, bytes: Vec<u8>) -> Result<(), String> {
     let mut inner = state.0.lock().map_err(|_| "串口状态锁定失败".to_string())?;
     let port = inner.writer.as_mut().ok_or_else(|| "串口未连接".to_string())?;
-    port.write_all(&bytes).map_err(|e| e.to_string())?;
-    port.flush().map_err(|e| e.to_string())
+    port.write_all(&bytes).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -268,7 +275,20 @@ fn read_file_bytes(path: String) -> Result<Vec<u8>, String> {
 
 #[tauri::command]
 fn read_text_file(path: String) -> Result<String, String> {
-    fs::read_to_string(&path).map_err(|e| format!("无法读取文件：{e}"))
+    let data = fs::read(&path).map_err(|e| format!("无法读取文件：{e}"))?;
+    if data.starts_with(&[0xFF, 0xFE]) || data.starts_with(&[0xFE, 0xFF]) {
+        let (body, little) = if data.starts_with(&[0xFF, 0xFE]) { (&data[2..], true) } else { (&data[2..], false) };
+        if body.len() % 2 != 0 {
+            return Err("无法读取文件：UTF-16 内容长度无效".to_string());
+        }
+        let units: Vec<u16> = body
+            .chunks_exact(2)
+            .map(|c| if little { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) })
+            .collect();
+        return String::from_utf16(&units).map_err(|e| format!("无法读取文件：{e}"));
+    }
+    let data = if data.starts_with(&[0xEF, 0xBB, 0xBF]) { &data[3..] } else { &data[..] };
+    String::from_utf8(data.to_vec()).map_err(|e| format!("无法读取文件：{e}"))
 }
 
 #[tauri::command]
@@ -311,6 +331,7 @@ fn log_close(state: State<LogState>) -> Result<(), String> {
 
 #[tauri::command]
 fn export_open(state: State<ExportState>, path: String) -> Result<(), String> {
+    let mut guard = state.0.lock().map_err(|_| "导出状态锁定失败".to_string())?;
     let p = PathBuf::from(&path);
     if let Some(dir) = p.parent() {
         fs::create_dir_all(dir).map_err(|e| format!("无法创建导出目录：{e}"))?;
@@ -321,7 +342,6 @@ fn export_open(state: State<ExportState>, path: String) -> Result<(), String> {
         .write(true)
         .open(&p)
         .map_err(|e| format!("无法创建导出文件：{e}"))?;
-    let mut guard = state.0.lock().map_err(|_| "导出状态锁定失败".to_string())?;
     *guard = Some(file);
     Ok(())
 }
