@@ -1,5 +1,11 @@
 # OpenCom
 
+[English](README.en.md) | **简体中文**
+
+![Release](https://img.shields.io/github/v/release/qiuzhiyei/OpenCom?color=2f7cf6)
+![Downloads](https://img.shields.io/github/downloads/qiuzhiyei/OpenCom/total?color=2f7cf6)
+![License](https://img.shields.io/badge/license-MIT-green)
+
 轻量、无广告的串口调试工具。Tauri 2 + Rust 原生，安装包 2.5MB，启动秒开。
 
 ![主界面](docs/preview.png)
@@ -18,7 +24,7 @@
 - **日志能直接看** —— 错误/警告/成功自动高亮，关键词命中自动暂停，全文搜索
 - **日常顺手** —— 掉线自动重连、快捷指令分组、收发内容实时镜像成文件、大文件分块发送
 
-其余的（深色/豆沙绿主题、HEX 收发、循环发送、界面密度……）在设置里，用到再说。
+其余的（深色主题、HEX 收发、循环发送、界面密度……）在设置里，用到再说。
 
 ![深色主题](docs/preview-dark.png)
 
@@ -40,4 +46,6 @@ npm install && npm run tauri dev
 
 作者用 AI 工作流做嵌入式开发，更多工具和方法论见知识星球「丘知叶·嵌入式AI工坊」。
 
-MIT License
+## License
+
+MIT
