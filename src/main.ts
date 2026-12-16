@@ -189,8 +189,9 @@ interface AppState {
 const DEFAULT_HIGHLIGHT_RULES: HighlightRule[] = [
   { id: "hl-err", color: "err", enabled: true, keywords: ["error", "err", "fail", "failed", "fatal", "panic", "失败", "错误"] },
   { id: "hl-warn", color: "warn", enabled: true, keywords: ["warn", "warning", "警告"] },
-  { id: "hl-ok", color: "ok", enabled: true, keywords: ["success", "ok", "done", "成功"] }
+  { id: "hl-ok", color: "ok", enabled: true, keywords: ["success", "done", "成功"] }
 ];
+/* 旧版默认成功规则带 ok，会把串口日志里大量 OK 行整片染绿；加载时清掉默认规则里的 ok */
 function normalizeHighlightRules(rules: unknown): HighlightRule[] {
   if (!Array.isArray(rules)) return DEFAULT_HIGHLIGHT_RULES.map((r) => ({ ...r, keywords: [...r.keywords] }));
   return rules
@@ -207,6 +208,10 @@ function normalizeHighlightRules(rules: unknown): HighlightRule[] {
         enabled: o.enabled !== false,
         keywords
       };
+    })
+    .map((r) => {
+      if (r.id === "hl-ok") r.keywords = r.keywords.filter((k) => k.toLowerCase() !== "ok");
+      return r;
     });
 }
 
