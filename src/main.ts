@@ -2580,13 +2580,11 @@ async function saveWindowGeometry() {
   try {
     const size = await appWindow.outerSize();
     const pos = await appWindow.outerPosition();
-    localStorage.setItem(WIN_KEY, JSON.stringify({
-      v: 3,
-      w: Math.round(size.width),
-      h: Math.round(size.height),
-      x: Math.round(pos.x),
-      y: Math.round(pos.y)
-    }));
+    const w = Math.round(size.width);
+    const h = Math.round(size.height);
+    const x = Math.round(pos.x);
+    const y = Math.round(pos.y);
+    localStorage.setItem(WIN_KEY, JSON.stringify({ v: 3, w, h, x, y }));
   } catch { /* 忽略窗口 API 不可用 */ }
 }
 function scheduleWindowSave() {
@@ -3227,9 +3225,7 @@ function bindEvents() {
 }
 
 async function init() {
-  const showTimer = window.setTimeout(() => {
-    if (appWindow) void appWindow.show().catch(() => { /* 忽略 */ });
-  }, 3000);
+  let restoreTask: Promise<void> | null = null;
   lockAppHeight();
   window.addEventListener("resize", lockAppHeight);
   window.addEventListener("orientationchange", lockAppHeight);
@@ -3245,6 +3241,11 @@ async function init() {
   initEolSelects();
   applyLook();
   applySettingsToUI();
+  if (appWindow) {
+    void appWindow.onResized(() => scheduleWindowSave()).catch(() => { /* 忽略 */ });
+    void appWindow.onMoved(() => scheduleWindowSave()).catch(() => { /* 忽略 */ });
+    restoreTask = restoreWindowGeometry();
+  }
   renderHighlightRules();
   rebuildHighlightRules();
   renderCmdGroups();
@@ -3263,19 +3264,9 @@ async function init() {
     if (mq.addEventListener) mq.addEventListener("change", onChange);
   }
 
-  if (appWindow) {
-    void appWindow.onResized(() => scheduleWindowSave()).catch(() => { /* 忽略 */ });
-    void appWindow.onMoved(() => scheduleWindowSave()).catch(() => { /* 忽略 */ });
-    try {
-      await restoreWindowGeometry();
-    } finally {
-      window.clearTimeout(showTimer);
-      try { await appWindow.show(); } catch { /* 忽略 */ }
-      try { await appWindow.setFocus(); } catch { /* 忽略 */ }
-      lockAppHeight();
-    }
-  } else {
-    window.clearTimeout(showTimer);
+  if (appWindow && restoreTask) {
+    void restoreTask.then(() => { void saveWindowGeometry(); }).catch(() => { /* 忽略 */ });
+    window.setTimeout(() => { void saveWindowGeometry(); }, 1200);
   }
 
   if (isTauri && state.cfg.autoScan) void rescan(false);
