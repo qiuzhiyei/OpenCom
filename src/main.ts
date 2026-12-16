@@ -2622,8 +2622,8 @@ async function restoreWindowGeometry() {
     }
     const offscreen = total < win.w * win.h * 0.6;
     const target = (offscreen ? (await primaryMonitor() as WinMonitor | null) || best : best);
-    const minW = 360 * target.scaleFactor;
-    const minH = 480 * target.scaleFactor;
+    const minW = 960 * target.scaleFactor;
+    const minH = 560 * target.scaleFactor;
     const maxW = Math.max(minW, target.size.width - 80);
     const maxH = Math.max(minH, target.size.height - 80);
     const w = Math.min(Math.max(win.w, minW), maxW);
@@ -3227,6 +3227,9 @@ function bindEvents() {
 }
 
 async function init() {
+  const showTimer = window.setTimeout(() => {
+    if (appWindow) void appWindow.show().catch(() => { /* 忽略 */ });
+  }, 3000);
   lockAppHeight();
   window.addEventListener("resize", lockAppHeight);
   window.addEventListener("orientationchange", lockAppHeight);
@@ -3263,7 +3266,16 @@ async function init() {
   if (appWindow) {
     void appWindow.onResized(() => scheduleWindowSave()).catch(() => { /* 忽略 */ });
     void appWindow.onMoved(() => scheduleWindowSave()).catch(() => { /* 忽略 */ });
-    await restoreWindowGeometry();
+    try {
+      await restoreWindowGeometry();
+    } finally {
+      window.clearTimeout(showTimer);
+      try { await appWindow.show(); } catch { /* 忽略 */ }
+      try { await appWindow.setFocus(); } catch { /* 忽略 */ }
+      lockAppHeight();
+    }
+  } else {
+    window.clearTimeout(showTimer);
   }
 
   if (isTauri && state.cfg.autoScan) void rescan(false);
