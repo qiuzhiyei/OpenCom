@@ -50,7 +50,7 @@
 
 ## 安装
 
-支持 Windows 10 / 11，安装 `OpenCom_1.0.6_x64_zh-CN.msi`。
+支持 Windows 10 / 11，安装 `OpenCom_1.0.7_x64_zh-CN.msi`。
 
 首次运行需要 WebView2：Windows 11 自带，Windows 10 缺失时安装程序会引导安装。安装包未签名，SmartScreen 可能提示“未知发布者”。
 

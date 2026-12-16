@@ -373,6 +373,8 @@ fn open_path(app: AppHandle, path: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+static WINDOW_GEOMETRY_LOADED: AtomicBool = AtomicBool::new(false);
+
 fn window_geometry_path(app: &AppHandle) -> Option<PathBuf> {
     let dir = app.path().app_config_dir().ok()?;
     fs::create_dir_all(&dir).ok()?;
@@ -391,6 +393,19 @@ fn save_window_geometry(app: AppHandle, x: i32, y: i32, w: u32, h: u32, scale: f
     fs::write(path, format!("{x},{y},{w},{h},{scale}")).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn window_geometry_loaded() -> bool {
+    WINDOW_GEOMETRY_LOADED.load(Ordering::Relaxed)
+}
+
+#[tauri::command]
+fn show_main_window(app: AppHandle) -> Result<(), String> {
+    let windows = app.webview_windows();
+    if windows.is_empty() { return Err("窗口尚未创建".to_string()); }
+    for (_, window) in windows { window.show().map_err(|e| e.to_string())?; }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -398,6 +413,7 @@ pub fn run() {
             let geometry = window_geometry_path(app.handle())
                 .and_then(|path| fs::read_to_string(path).ok())
                 .and_then(|text| parse_window_geometry(&text));
+            let has_geometry = geometry.is_some();
             let (x, y, w, h, scale) = geometry.unwrap_or((0.0, 0.0, 1280.0, 800.0, 1.0));
             let scale = if scale > 0.1 { scale } else { 1.0 };
             let mut builder = tauri::WebviewWindowBuilder::new(
@@ -407,13 +423,31 @@ pub fn run() {
             .inner_size((w / scale).max(960.0), (h / scale).max(560.0))
             .min_inner_size(960.0, 560.0)
             .decorations(true)
-            .resizable(true);
-            if geometry.is_some() {
+            .resizable(true)
+            .visible(false)
+            .on_page_load(|window, _| {
+                if WINDOW_GEOMETRY_LOADED.load(Ordering::Relaxed) {
+                    let _ = window.show();
+                }
+            });
+            if has_geometry {
                 builder = builder.position(x / scale, y / scale);
             } else {
                 builder = builder.center();
             }
+            if has_geometry {
+                WINDOW_GEOMETRY_LOADED.store(true, Ordering::Relaxed);
+            }
             builder.build()?;
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(3));
+                for (_, window) in handle.webview_windows() {
+                    if !window.is_visible().unwrap_or(false) {
+                        let _ = window.show();
+                    }
+                }
+            });
             Ok(())
         })
         .plugin(tauri_plugin_opener::init())
@@ -440,7 +474,9 @@ pub fn run() {
             export_write,
             export_close,
             open_path,
-            save_window_geometry
+            save_window_geometry,
+            window_geometry_loaded,
+            show_main_window
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

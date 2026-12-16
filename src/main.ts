@@ -3246,10 +3246,12 @@ async function init() {
   initEolSelects();
   applyLook();
   applySettingsToUI();
+  let nativeGeometry = false;
   if (appWindow) {
+    try { nativeGeometry = await invoke<boolean>("window_geometry_loaded"); } catch { nativeGeometry = false; }
     void appWindow.onResized(() => scheduleWindowSave()).catch(() => { /* 忽略 */ });
     void appWindow.onMoved(() => scheduleWindowSave()).catch(() => { /* 忽略 */ });
-    restoreTask = restoreWindowGeometry();
+    if (!nativeGeometry) restoreTask = restoreWindowGeometry();
   }
   renderHighlightRules();
   rebuildHighlightRules();
@@ -3269,9 +3271,20 @@ async function init() {
     if (mq.addEventListener) mq.addEventListener("change", onChange);
   }
 
-  if (appWindow && restoreTask) {
-    void restoreTask.then(() => { void saveWindowGeometry(); }).catch(() => { /* 忽略 */ });
-    window.setTimeout(() => { void saveWindowGeometry(); }, 1200);
+  if (appWindow) {
+    if (!nativeGeometry && restoreTask) {
+      await Promise.race([
+        restoreTask,
+        new Promise<void>((r) => window.setTimeout(r, 800))
+      ]);
+    }
+    try { await invoke("show_main_window"); } catch {
+      try { await appWindow.show(); } catch { /* 忽略 */ }
+    }
+    if (!nativeGeometry) {
+      void saveWindowGeometry();
+      window.setTimeout(() => { void saveWindowGeometry(); }, 1200);
+    }
   }
 
   if (isTauri && state.cfg.autoScan) void rescan(false);
