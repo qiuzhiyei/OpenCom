@@ -591,7 +591,6 @@ let opening = false;
 let openingRx: Uint8Array[] = [];
 let logOpening = false;
 let resumeLogAfterReconnect = false;
-let closingApp = false;
 
 function beginOpenBuffer() {
   opening = true;
@@ -3256,14 +3255,6 @@ async function init() {
   if (appWindow) {
     void appWindow.onResized(() => scheduleWindowSave()).catch(() => { /* 忽略 */ });
     void appWindow.onMoved(() => scheduleWindowSave()).catch(() => { /* 忽略 */ });
-    void appWindow.onCloseRequested(async (event) => {
-      if (closingApp) return;
-      if (!state.log.on && !logOpening && !logBusy && !pendingLogLines.length) return;
-      event.preventDefault();
-      closingApp = true;
-      state.log.on = false;
-      try { await closeLogFile(); } finally { try { await appWindow.destroy(); } catch { /* 关闭失败 */ } }
-    }).catch(() => { /* 忽略 */ });
     await restoreWindowGeometry();
   }
 
