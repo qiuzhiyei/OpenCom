@@ -577,6 +577,7 @@ input[type="number"].ctl { font-variant-numeric: tabular-nums; }
 .payload { flex: 1 1 auto; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pane-nots .ts { display: none; }
 .pane-nofno .fno { display: none; }
+.pane-date .ts { width: 24ch; }
 
 /* 三类内容靠「前缀 + 极淡底色」区分，不再各占一种色相 */
 .entry-rx .payload { color: var(--rx-ink); }

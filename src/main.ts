@@ -22,7 +22,9 @@ const pad = (n: number | string, w: number) => String(n).padStart(w, "0");
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 function stamp(d: Date) {
-  return pad(d.getHours(), 2) + ":" + pad(d.getMinutes(), 2) + ":" + pad(d.getSeconds(), 2) + "." + pad(d.getMilliseconds(), 3);
+  const time = pad(d.getHours(), 2) + ":" + pad(d.getMinutes(), 2) + ":" + pad(d.getSeconds(), 2) + "." + pad(d.getMilliseconds(), 3);
+  if (!state.cfg.showDate) return time;
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1, 2) + "-" + pad(d.getDate(), 2) + " " + time;
 }
 function fileStamp(d: Date) {
   return d.getFullYear() + pad(d.getMonth() + 1, 2) + pad(d.getDate(), 2) + "_" + pad(d.getHours(), 2) + pad(d.getMinutes(), 2) + pad(d.getSeconds(), 2);
@@ -107,6 +109,7 @@ interface Cfg {
   unlimited: boolean;
   distinct: boolean;
   showFno: boolean;
+  showDate: boolean;
   caseSensitive: boolean;
   highlightOn: boolean;
   highlightRules: HighlightRule[];
@@ -231,6 +234,7 @@ const DEFAULTS: Cfg = {
   unlimited: false,
   distinct: true,
   showFno: true,
+  showDate: false,
   caseSensitive: false,
   highlightOn: true,
   highlightRules: DEFAULT_HIGHLIGHT_RULES.map((r) => ({ ...r, keywords: [...r.keywords] })),
@@ -287,6 +291,7 @@ function normalizeCfg(raw: unknown): Cfg {
   cfg.unlimited = bool("unlimited", cfg.unlimited);
   cfg.distinct = bool("distinct", cfg.distinct);
   cfg.showFno = bool("showFno", cfg.showFno);
+  cfg.showDate = bool("showDate", cfg.showDate);
   cfg.caseSensitive = bool("caseSensitive", cfg.caseSensitive);
   cfg.highlightOn = bool("highlightOn", cfg.highlightOn);
   cfg.highlightRules = normalizeHighlightRules(src.highlightRules);
@@ -2389,6 +2394,7 @@ function applySettingsToUI() {
   setSw("swDefAutoscroll", c.defAutoscroll);
   setSw("swDistinct", c.distinct);
   setSw("swShowFno", c.showFno);
+  setSw("swShowDate", c.showDate);
   setSw("swCaseSensitive", c.caseSensitive);
   setSw("swHighlight", c.highlightOn);
   setSw("swRememberWindow", c.rememberWindow);
@@ -2440,6 +2446,7 @@ function applySettingsToUI() {
   $<HTMLInputElement>("loopInterval").value = String(state.loop.on ? state.loop.interval : c.loopInterval);
   $("dataPane").classList.toggle("pane-nots", !state.showTs);
   $("dataPane").classList.toggle("pane-nofno", !c.showFno);
+  $("dataPane").classList.toggle("pane-date", c.showDate);
   $("dataPane").classList.toggle("pane-flat", !c.distinct);
   $("dataPane").classList.toggle("pane-hex", state.view === "hex");
   $$("#segView .seg-btn").forEach((b) => {
@@ -3037,6 +3044,7 @@ function bindEvents() {
   });
   bindSw("swDistinct", "distinct", applySettingsToUI);
   bindSw("swShowFno", "showFno", applySettingsToUI);
+  bindSw("swShowDate", "showDate", () => { applySettingsToUI(); renderAll(); });
   bindSw("swCaseSensitive", "caseSensitive", () => {
     applySettingsToUI();
     if (!state.onlyHits && !state.merge && !state.cfg.unlimited) { updateHighlights(); updateHits(); }
