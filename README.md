@@ -20,7 +20,6 @@
 
 其余的（深色/豆沙绿主题、HEX 收发、循环发送、界面密度……）在设置里，用到再说。
 
-![关键词高亮](docs/preview-highlight.png)
 ![深色主题](docs/preview-dark.png)
 
 ## 已知限制
