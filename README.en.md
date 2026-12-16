@@ -28,10 +28,6 @@ Everything else (dark theme, HEX mode, scheduled sending, UI density…) lives i
 
 ![Dark theme](docs/preview-dark.png)
 
-## Known limitations
-
-1.5 stop bits and Mark/Space parity aren't supported by the underlying library; they're greyed out in the dropdown.
-
 ## Development
 
 Node.js 20.19+ / Rust stable / WebView2:

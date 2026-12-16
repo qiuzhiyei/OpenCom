@@ -28,10 +28,6 @@
 
 ![深色主题](docs/preview-dark.png)
 
-## 已知限制
-
-1.5 停止位、Mark / Space 校验受底层库限制，下拉里已置灰。
-
 ## 开发
 
 Node.js 20.19+ / Rust stable / WebView2：
