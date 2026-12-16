@@ -1,0 +1,50 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "OpenCom",
+  "version": "1.0.0",
+  "identifier": "com.qiuzhiye.opencom",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "OpenCom 串口调试工具",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 360,
+        "minHeight": 480,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["msi"],
+    "publisher": "丘知叶",
+    "copyright": "© 2026 丘知叶",
+    "category": "DeveloperTool",
+    "shortDescription": "轻量级串口调试工具",
+    "longDescription": "OpenCom 是一款面向嵌入式开发与硬件调试的串口调试工具，支持实时日志、快捷指令、本机字体和多种串口参数。",
+    "windows": {
+      "wix": {
+        "language": "zh-CN",
+        "upgradeCode": "3ea06bdd-10f0-5ff6-9b04-ba654c5c6304"
+      }
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

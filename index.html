@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light" data-density="standard">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenCom 串口调试工具</title>
+<link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 1 1-2.5-6.1"/><path d="M20.5 4.5V10H15"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5v8.5"/><path d="M7.4 6.6a7.2 7.2 0 1 0 9.2 0"/></symbol>
+  <symbol id="i-power-off" viewBox="0 0 24 24"><path d="M12 3.5v8.5"/><path d="M7.4 6.6a7.2 7.2 0 1 0 9.2 0"/><path d="M4 4l16 16"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3.5 7h9"/><path d="M18.5 7h2"/><path d="M3.5 17h4"/><path d="M12.5 17h8"/><circle cx="15" cy="7" r="2.4"/><circle cx="9.5" cy="17" r="2.4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 4.3 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11.2v5"/><path d="M12 7.8h.01"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m15.8 15.8 4.2 4.2"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11.5" height="11.5" rx="2"/><path d="M5.5 15H4.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1H14a1 1 0 0 1 1 1v1"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M4.5 3.5h12l3.5 3.5v13.5h-15.5z"/><path d="M8 3.5v6h7v-6"/><path d="M8 13.5h8v7H8z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3.5 6.5h17"/><path d="M9 6.5v-3h6v3"/><path d="M6 6.5 7 20.5h10l1-14"/><path d="M10 10.5v6M14 10.5v6"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 4.5v15"/><path d="m6 13.5 6 6 6-6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.1 14.6a1.5 1.5 0 0 0 .3 1.7l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.5 1.5 0 0 0-2.5 1.1v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.5 1.5 0 0 0-2.6-1.1l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.5 1.5 0 0 0-1.1-2.5h-.2a1.9 1.9 0 1 1 0-3.8h.1a1.5 1.5 0 0 0 1.1-2.6l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.5 1.5 0 0 0 2.5-1.1v-.2a1.9 1.9 0 1 1 3.8 0v.1a1.5 1.5 0 0 0 2.6 1.1l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.5 1.5 0 0 0 1.1 2.5h.2a1.9 1.9 0 1 1 0 3.8h-.1a1.5 1.5 0 0 0-1.4.9z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M21.5 2.5 2.5 10.2l7.6 2.9 2.9 7.6z"/><path d="M21.5 2.5 10.1 13.1"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 24 24"><path d="M16.5 2.5 20.5 6l-4 3.5"/><path d="M3.5 11V9.5a3.5 3.5 0 0 1 3.5-3.5h13.5"/><path d="M7.5 21.5 3.5 18l4-3.5"/><path d="M20.5 13v1.5a3.5 3.5 0 0 1-3.5 3.5H3.5"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m13.5 6.5 4 4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11.5"/><path d="m7 10.5 5 5 5-5"/><path d="M4 20.5h16"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5V4"/><path d="m7 8.5 5-5 5 5"/><path d="M4 20.5h16"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="m7 9.5 3 3-3 3"/><path d="M13 15.5h4"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5.5"/><path d="M15 3v5.5"/><path d="M6 8.5h12v3a6 6 0 0 1-12 0z"/><path d="M12 17.5V21"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1 0 1.7-.7 1.7-1.6 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.1 0-.9.8-1.6 1.7-1.6h1.6a4.5 4.5 0 0 0 4.5-4.5c0-3.8-3.8-7-8.5-7z"/><circle cx="7.5" cy="12" r="1"/><circle cx="10.5" cy="8" r="1"/><circle cx="15" cy="8.5" r="1"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></symbol>
+</defs></svg>
+
+<div class="app">
+
+  <!-- 顶栏：品牌 · 连接胶囊 · 状态 · 低频入口 -->
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-appicon" src="./src/assets/app-icon.png" alt="" width="24" height="24">
+      <span class="brand-name">OpenCom</span>
+    </div>
+
+    <!-- 连接胶囊：串口 / 波特率 / 帧格式合成一个连续控件条，右端接打开按钮 -->
+    <div class="conn-capsule">
+      <div class="state-pill" id="statePill" data-state="idle" role="status" aria-live="polite">
+        <span class="lamp" aria-hidden="true"></span>
+        <span id="stateText">未连接</span>
+        <span class="rx-bars" id="stateBars" hidden aria-hidden="true"><i></i><i></i><i></i></span>
+      </div>
+      <span class="cap-div" aria-hidden="true"></span>
+      <div class="capsule-fields">
+        <label class="sr-only" for="portSelect">串口设备</label>
+        <select class="cap-seg cap-port" id="portSelect" title="串口设备"></select>
+        <button type="button" class="cap-icon" id="btnRescan" aria-label="刷新串口列表" title="刷新串口列表">
+          <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-refresh"/></svg>
+        </button>
+        <span class="cap-div" aria-hidden="true"></span>
+        <label class="sr-only" for="baudSelect">波特率</label>
+        <select class="cap-seg cap-baud" id="baudSelect" title="波特率">
+          <option value="9600">9600</option>
+          <option value="19200">19200</option>
+          <option value="38400">38400</option>
+          <option value="57600">57600</option>
+          <option value="115200" selected>115200</option>
+          <option value="230400">230400</option>
+          <option value="460800">460800</option>
+          <option value="921600">921600</option>
+          <option value="custom">自定义…</option>
+        </select>
+        <span class="cap-seg cap-custom" id="customBaudField" hidden>
+          <label class="sr-only" for="baudCustom">自定义波特率</label>
+          <input class="cap-input" id="baudCustom" type="number" min="1" max="4000000" step="1" value="921600" inputmode="numeric" title="自定义波特率">
+        </span>
+        <span class="cap-div" aria-hidden="true"></span>
+        <button type="button" class="cap-seg cap-params" id="btnAdvanced" title="帧格式 / 流控 / 信号线" aria-label="帧格式、流控与信号线">
+          <span class="od-nowrap" id="paramSummary">8N1 · 无流控</span>
+          <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg>
+        </button>
+      </div>
+      <button type="button" class="btn btn-primary btn-open" id="btnOpen">
+        <svg class="od-icon" aria-hidden="true" focusable="false"><use id="btnOpenIcon" href="#i-power"/></svg>
+        <span id="btnOpenLabel">打开串口</span>
+      </button>
+    </div>
+
+    <span class="state-config sr-only" id="stateConfig">未选择串口</span>
+
+    <div class="od-fill"></div>
+
+    <div class="topbar-actions">
+      <span class="brand-by">by <span class="brand-author">丘知叶</span></span>
+      <button type="button" class="btn btn-quiet btn-icon" id="btnSettings" aria-label="设置" title="设置">
+        <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 已连接时改参数的提示 -->
+  <div class="notice" id="reopenNotice" hidden>
+    <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-alert"/></svg>
+    <span>参数已修改，需要重新打开串口才生效。</span>
+    <button type="button" class="btn btn-outline btn-xs" id="btnReopen">立即重新打开</button>
+  </div>
+
+  <!-- 数据视图：界面的绝对主角 -->
+  <main class="workspace">
+    <div class="viewbar">
+      <div class="seg" id="segView" role="group" aria-label="显示方式">
+        <button type="button" class="seg-btn is-active" data-view="text" aria-pressed="true">文本</button>
+        <button type="button" class="seg-btn" data-view="hex" aria-pressed="false">HEX</button>
+      </div>
+
+      <div class="view-toggles" role="group" aria-label="显示开关">
+        <button type="button" class="btn btn-quiet btn-icon icon-toggle" id="btnTs" aria-pressed="true" aria-label="时间戳" title="时间戳">
+          <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg>
+        </button>
+        <button type="button" class="btn btn-quiet btn-icon icon-toggle" id="btnScroll" aria-pressed="true" aria-label="自动滚动" title="自动滚动">
+          <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-scroll"/></svg>
+        </button>
+        <button type="button" class="btn btn-quiet btn-icon icon-toggle" id="btnPause" aria-pressed="false" aria-label="暂停显示" title="暂停显示（数据仍接收与记录）">
+          <svg class="od-icon" aria-hidden="true" focusable="false"><use id="btnPauseIcon" href="#i-pause"/></svg>
+        </button>
+        <button type="button" class="btn btn-quiet btn-icon icon-toggle" id="btnMerge" aria-pressed="false" aria-label="合并相同帧" title="合并连续相同帧">
+          <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-layers"/></svg>
+        </button>
+      </div>
+
+      <span class="vb-div" aria-hidden="true"></span>
+
+      <div class="type-filters" role="group" aria-label="按类型过滤">
+        <button type="button" class="type-chip is-on" data-type="rx" aria-pressed="true" title="显示/隐藏接收">RX</button>
+        <button type="button" class="type-chip is-on" data-type="tx" aria-pressed="true" title="显示/隐藏发送">TX</button>
+        <button type="button" class="type-chip is-on" data-type="sys" aria-pressed="true" title="显示/隐藏系统">SYS</button>
+      </div>
+
+      <div class="search">
+        <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-search"/></svg>
+        <input type="search" id="searchInput" spellcheck="false" autocomplete="off" placeholder="搜索内容（Ctrl+K）" aria-label="搜索显示区内容">
+        <button type="button" class="btn btn-quiet btn-xs icon-toggle" id="btnOnlyHits" aria-pressed="false" aria-label="只看命中" title="只看命中">
+          <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-filter"/></svg>
+        </button>
+        <button type="button" class="btn btn-quiet btn-xs icon-toggle" id="btnTriggerArm" aria-pressed="false" aria-label="命中搜索内容时暂停" title="命中搜索内容时暂停" disabled>
+          <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-bell"/></svg>
+        </button>
+        <span class="hitcount od-nowrap" id="hitCount" hidden></span>
+      </div>
+
+      <span class="vb-div" aria-hidden="true"></span>
+
+      <div class="viewbar-actions">
+        <button type="button" class="btn btn-quiet btn-icon" id="btnCopy" aria-label="复制显示区全部文本" title="复制全部">
+          <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-copy"/></svg>
+        </button>
+        <button type="button" class="btn btn-quiet btn-icon" id="btnSaveView" aria-label="把显示内容保存为文本文件" title="保存为文本文件">
+          <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-save"/></svg>
+        </button>
+        <button type="button" class="btn btn-quiet btn-icon" id="btnClear" aria-label="清空显示区" title="清空显示区">
+          <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="datapane" id="dataPane" tabindex="0" role="log" aria-live="off" aria-label="串口数据接收区">
+      <div class="datalist" id="dataList"></div>
+    </div>
+
+    <button type="button" class="jump-btn" id="btnJump" hidden aria-label="回到底部" title="回到底部">
+      <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-arrow-down"/></svg>
+    </button>
+  </main>
+
+  <!-- 发送坞：输入胶囊 + 其它发送方式 -->
+  <section class="dock dock-line-only" id="dock" aria-label="数据发送">
+    <div class="dock-line">
+      <div class="send-capsule">
+        <div class="seg seg-sm" id="segSend" role="group" aria-label="发送方式">
+          <button type="button" class="seg-btn is-active" data-mode="text" aria-pressed="true">文本</button>
+          <button type="button" class="seg-btn" data-mode="hex" aria-pressed="false">HEX</button>
+        </div>
+        <span class="cap-div" aria-hidden="true"></span>
+        <label class="sr-only" for="eolSelect">结束符</label>
+        <select class="cap-seg cap-eol" id="eolSelect" title="结束符">
+          <option value="">无</option>
+          <option value="crlf" selected>\r\n</option>
+          <option value="lf">\n</option>
+          <option value="cr">\r</option>
+        </select>
+        <span class="cap-div" aria-hidden="true"></span>
+        <label class="sr-only" for="cksumSelect">HEX 校验</label>
+        <select class="cap-seg cap-cksum" id="cksumSelect" title="HEX 发送时自动附加校验字节">
+          <option value="none" selected>无校验</option>
+          <option value="crc16">CRC16</option>
+          <option value="sum">累加和</option>
+          <option value="xor">XOR</option>
+        </select>
+        <span class="cap-div" aria-hidden="true"></span>
+        <label class="sr-only" for="sendInput">发送内容</label>
+        <textarea class="send-input send-input-line" id="sendInput" rows="1" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="输入内容，Enter 发送 · Shift+Enter 换行"></textarea>
+        <button type="button" class="btn btn-primary" id="btnSend">
+          <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-send"/></svg><span>发送</span>
+        </button>
+        <p class="field-err send-err" id="sendErr" hidden></p>
+      </div>
+
+      <div class="dock-extra">
+        <button type="button" class="btn btn-quiet btn-icon" id="btnFileSend" aria-label="发送本地文件" title="发送本地文件">
+          <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-file"/></svg>
+        </button>
+        <button type="button" class="btn btn-quiet btn-icon" id="btnCmdManage" aria-label="指令库" title="指令库：可直接发送或管理">
+          <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-terminal"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 第二行：循环发送与它的参数，常驻、正常字号 -->
+    <div class="dock-loop">
+      <button type="button" class="btn btn-outline btn-sm" id="btnLoop">
+        <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-loop"/></svg><span id="btnLoopLabel">循环发送</span>
+      </button>
+      <span class="loop-div" aria-hidden="true"></span>
+      <label class="loop-lbl" for="loopInterval">间隔</label>
+      <input class="ctl ctl-sm ctl-loop" id="loopInterval" type="number" min="20" max="600000" step="10" value="1000" inputmode="numeric" title="循环间隔（毫秒）">
+      <span class="loop-unit">ms</span>
+      <label class="loop-lbl" for="loopCount">次数</label>
+      <input class="ctl ctl-sm ctl-loop-n" id="loopCount" type="number" min="0" max="100000" step="1" value="0" inputmode="numeric" title="循环次数，0 表示不限次数">
+      <span class="loop-hint">0 = 不限</span>
+      <span class="loop-div" aria-hidden="true"></span>
+      <span class="loop-lbl">已发送</span>
+      <span class="loop-count od-nowrap" id="loopProgress">—</span>
+    </div>
+
+    <div class="file-bar" id="fileBar" hidden>
+      <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-file"/></svg>
+      <span class="file-name od-truncate" id="fileName"></span>
+      <span class="progress"><i id="fileProgress"></i></span>
+      <span class="file-pct od-nowrap" id="filePct">0%</span>
+      <button type="button" class="btn btn-danger btn-xs" id="btnFileAbort">中止</button>
+    </div>
+  </section>
+
+  <!-- 状态栏：统计与日志写入 -->
+  <footer class="statusbar">
+    <span class="stat-line">
+      <span class="stat-k">收</span> <span class="stat-v od-nowrap" id="statRx">0 B</span>
+      <span class="stat-dot" aria-hidden="true">·</span>
+      <span class="stat-k">发</span> <span class="stat-v od-nowrap" id="statTx">0 B</span>
+      <span class="stat-dot" aria-hidden="true">·</span>
+      <span class="stat-v od-nowrap" id="statFrames">0</span> <span class="stat-k">帧</span>
+      <span class="stat-dot" aria-hidden="true">·</span>
+      <span class="stat-v od-nowrap" id="statRate">↓ 0 B/s · ↑ 0 B/s</span>
+    </span>
+    <button type="button" class="btn btn-quiet btn-xs" id="btnResetStats">清零</button>
+    <span class="flash od-truncate" id="flash" hidden></span>
+    <div class="od-fill"></div>
+    <span class="log-group">
+      <button type="button" class="log-ind" id="btnLogToggle" aria-pressed="false" title="开启 / 关闭实时保存">
+        <span class="lamp" aria-hidden="true"></span>
+        <span id="logText">实时保存 · 关</span>
+        <span class="log-file od-truncate" id="logFile" hidden></span>
+      </button>
+    </span>
+  </footer>
+</div>
+
+<!-- ============ 打开失败 ============ -->
+<dialog id="dlgOpenFail" class="dlg-sm" aria-labelledby="failTitle" aria-describedby="failDetail">
+  <div class="dlg-head">
+    <svg class="od-icon" aria-hidden="true" focusable="false" style="color:var(--err)"><use href="#i-alert"/></svg>
+    <span class="dlg-title" id="failTitle">打开串口失败</span>
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-ghost btn-icon" data-close="dlgOpenFail" aria-label="关闭">
+      <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body">
+    <div class="fail-title" id="failReason">端口被占用</div>
+    <p class="fail-detail" id="failDetail"></p>
+    <p class="fail-port od-nowrap" id="failPort"></p>
+  </div>
+  <div class="dlg-foot">
+    <button type="button" class="btn btn-outline btn-sm" id="btnFailRescan">
+      <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-refresh"/></svg><span>刷新串口列表</span>
+    </button>
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-ghost" data-close="dlgOpenFail">关闭</button>
+    <button type="button" class="btn btn-primary" id="btnFailRetry">重试打开</button>
+  </div>
+</dialog>
+
+<!-- ============ 高级参数 ============ -->
+<dialog id="dlgAdvanced" class="dlg-md" aria-labelledby="advTitle">
+  <div class="dlg-head">
+    <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-sliders"/></svg>
+    <span class="dlg-title" id="advTitle">帧格式与信号线</span>
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-ghost btn-icon" data-close="dlgAdvanced" aria-label="关闭">
+      <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body">
+    <div class="form-grid">
+      <div class="form-row">
+        <label for="advData">数据位</label>
+        <select class="ctl" id="advData"><option>5</option><option>6</option><option>7</option><option selected>8</option></select>
+      </div>
+      <div class="form-row">
+        <label for="advStop">停止位</label>
+        <select class="ctl" id="advStop"><option value="1" selected>1</option><option value="1.5">1.5</option><option value="2">2</option></select>
+      </div>
+      <div class="form-row">
+        <label for="advParity">校验位</label>
+        <select class="ctl" id="advParity">
+          <option value="none" selected>无（None）</option><option value="even">偶校验（Even）</option>
+          <option value="odd">奇校验（Odd）</option><option value="mark">Mark</option><option value="space">Space</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="advFlow">流控</label>
+        <select class="ctl" id="advFlow">
+          <option value="none" selected>无</option><option value="hardware">硬件流控 RTS/CTS</option><option value="software">软件流控 XON/XOFF</option>
+        </select>
+      </div>
+    </div>
+    <div class="set-block">
+      <div class="switch-row">
+        <div class="switch-txt">
+          <span class="switch-name">DTR 数据终端就绪</span>
+          <span class="switch-help">部分开发板用 DTR 控制 IO0。</span>
+        </div>
+        <div class="set-inline">
+          <span class="sig-val helper">高电平</span>
+          <button type="button" class="switch" id="advDtr" role="switch" aria-checked="true" aria-label="DTR 电平"></button>
+        </div>
+      </div>
+      <div class="switch-row">
+        <div class="switch-txt">
+          <span class="switch-name">RTS 请求发送</span>
+          <span class="switch-help">部分开发板用 RTS 控制 EN 复位。</span>
+        </div>
+        <div class="set-inline">
+          <span class="sig-val helper">高电平</span>
+          <button type="button" class="switch" id="advRts" role="switch" aria-checked="true" aria-label="RTS 电平"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-primary" data-close="dlgAdvanced">完成</button>
+  </div>
+</dialog>
+
+<!-- ============ 设置 ============ -->
+<dialog id="dlgSettings" aria-labelledby="setTitle">
+  <div class="dlg-head">
+    <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg>
+    <span class="dlg-title" id="setTitle">设置</span>
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-ghost btn-icon" data-close="dlgSettings" aria-label="关闭">
+      <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body">
+    <div class="settings">
+      <nav class="set-nav" aria-label="设置分组">
+        <button type="button" class="set-nav-btn is-active" id="setNavConn" data-set="conn" aria-current="true"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-plug"/></svg><span>连接</span></button>
+        <button type="button" class="set-nav-btn" data-set="display" aria-current="false"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-eye"/></svg><span>显示</span></button>
+        <button type="button" class="set-nav-btn" data-set="highlight" aria-current="false"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-filter"/></svg><span>高亮</span></button>
+        <button type="button" class="set-nav-btn" data-set="send" aria-current="false"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-send"/></svg><span>发送</span></button>
+        <button type="button" class="set-nav-btn" data-set="log" aria-current="false"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg><span>日志</span></button>
+        <button type="button" class="set-nav-btn" data-set="look" aria-current="false"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-palette"/></svg><span>外观</span></button>
+        <button type="button" class="set-nav-btn" data-set="general" aria-current="false"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg><span>通用</span></button>
+        <button type="button" class="set-nav-btn" data-set="about" aria-current="false"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-info"/></svg><span>关于</span></button>
+      </nav>
+
+      <div>
+        <section class="set-panel" data-panel="conn">
+          <h3 class="set-panel-title">连接</h3>
+          <div class="switch-row">
+            <div class="switch-txt"><span class="switch-name">启动时自动扫描串口</span></div>
+            <button type="button" class="switch" id="swAutoScan" role="switch" aria-checked="true" aria-label="启动时自动扫描串口"></button>
+          </div>
+          <div class="switch-row">
+            <div class="switch-txt"><span class="switch-name">掉线后自动重连</span></div>
+            <button type="button" class="switch" id="swAutoReconnect" role="switch" aria-checked="true" aria-label="掉线后自动重连"></button>
+          </div>
+          <div class="switch-row">
+            <div class="switch-txt"><span class="switch-name">仅显示可用串口</span></div>
+            <button type="button" class="switch" id="swOnlyUsable" role="switch" aria-checked="false" aria-label="仅显示可用串口"></button>
+          </div>
+          <div class="set-block">
+            <div class="set-inline">
+              <label for="setDtrInit">打开时 DTR 初始电平</label>
+              <select class="ctl ctl-sm" id="setDtrInit" title="下次打开串口瞬间 DTR 的电平；影响自动下载/复位电路"><option value="high">高电平</option><option value="low">低电平</option></select>
+              <label for="setRtsInit">RTS 初始电平</label>
+              <select class="ctl ctl-sm" id="setRtsInit" title="下次打开串口瞬间 RTS 的电平"><option value="high">高电平</option><option value="low">低电平</option></select>
+            </div>
+          </div>
+        </section>
+
+        <section class="set-panel" data-panel="display" hidden>
+          <h3 class="set-panel-title">显示</h3>
+          <div class="set-block">
+            <div class="set-inline">
+              <label for="setDefView">默认显示方式</label>
+              <select class="ctl ctl-sm" id="setDefView"><option value="text">文本</option><option value="hex">HEX</option></select>
+              <label for="setDefEnc">文本编码</label>
+              <select class="ctl ctl-sm" id="setDefEnc" title="自动：先按 UTF-8 解码，失败回退 GB18030"><option value="auto">自动</option><option value="utf-8">UTF-8</option><option value="gb18030">GB18030</option></select>
+            </div>
+          </div>
+          <div class="switch-row">
+            <div class="switch-txt"><span class="switch-name">自动滚动</span></div>
+            <button type="button" class="switch" id="swDefAutoscroll" role="switch" aria-checked="true" aria-label="自动滚动"></button>
+          </div>
+          <div class="switch-row">
+            <div class="switch-txt"><span class="switch-name">接收 / 发送 / 系统 着色区分</span></div>
+            <button type="button" class="switch" id="swDistinct" role="switch" aria-checked="true" aria-label="三类内容着色区分" title="三类内容用不同底色/字色；关闭后统一配色，仅靠 RX/TX/SYS 前缀区分"></button>
+          </div>
+          <div class="switch-row">
+            <div class="switch-txt"><span class="switch-name">显示行号</span></div>
+            <button type="button" class="switch" id="swShowFno" role="switch" aria-checked="true" aria-label="显示行号"></button>
+          </div>
+          <div class="switch-row">
+            <div class="switch-txt"><span class="switch-name">搜索区分大小写</span></div>
+            <button type="button" class="switch" id="swCaseSensitive" role="switch" aria-checked="false" aria-label="搜索区分大小写"></button>
+          </div>
+          <div class="set-block">
+            <div class="set-inline">
+              <label for="setMaxLines">接收区最多保留</label>
+              <input class="ctl ctl-sm ctl-num" id="setMaxLines" type="number" min="50" max="200000" step="100" value="10000" inputmode="numeric" title="超出后丢弃最旧的内容">
+              <span class="helper">行</span>
+              <label class="chk"><input type="checkbox" id="swUnlimited"><span>不限制</span></label>
+            </div>
+          </div>
+        </section>
+
+        <section class="set-panel" data-panel="highlight" hidden>
+          <h3 class="set-panel-title">高亮</h3>
+          <div class="switch-row">
+            <div class="switch-txt"><span class="switch-name">启用高亮</span></div>
+            <button type="button" class="switch" id="swHighlight" role="switch" aria-checked="true" aria-label="启用高亮"></button>
+          </div>
+          <div class="set-block">
+            <div class="hl-list" id="hlList"></div>
+            <button type="button" class="btn btn-outline btn-sm" id="btnHlAdd"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span>新增规则</span></button>
+          </div>
+        </section>
+
+        <section class="set-panel" data-panel="send" hidden>
+          <h3 class="set-panel-title">发送</h3>
+          <div class="set-block">
+            <div class="set-inline">
+              <label for="setDefSendMode">默认发送方式</label>
+              <select class="ctl ctl-sm" id="setDefSendMode"><option value="text">文本</option><option value="hex">HEX</option></select>
+              <label for="setDefEol">默认结束符</label>
+              <select class="ctl ctl-sm" id="setDefEol">
+                <option value="">无</option><option value="crlf">\r\n</option><option value="lf">\n</option><option value="cr">\r</option>
+              </select>
+            </div>
+            <div class="set-inline">
+              <label for="setLoopInterval">循环发送默认间隔</label>
+              <input class="ctl ctl-sm ctl-num" id="setLoopInterval" type="number" min="20" max="600000" step="10" value="1000" inputmode="numeric">
+              <span class="helper">ms</span>
+            </div>
+          </div>
+          <div class="set-block">
+            <span class="switch-name">快捷指令库</span>
+            <div class="set-inline">
+              <button type="button" class="btn btn-outline btn-sm" id="btnCmdImport"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg><span>导入</span></button>
+              <button type="button" class="btn btn-outline btn-sm" id="btnCmdExport"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><span>导出</span></button>
+              <button type="button" class="btn btn-danger btn-sm" id="btnCmdClear"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><span>清空</span></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="set-panel" data-panel="log" hidden>
+          <h3 class="set-panel-title">日志</h3>
+          <div class="set-block">
+            <div class="form-row">
+              <label for="setLogDir">保存目录</label>
+              <div class="set-inline">
+                <input class="ctl ctl-sm od-fill" id="setLogDir" type="text" spellcheck="false" autocomplete="off" value="D:\OpenCom\logs">
+                <button type="button" class="btn btn-outline btn-sm" id="btnSetOpenDir"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg><span>打开目录</span></button>
+              </div>
+            </div>
+            <div class="set-inline">
+              <label for="setLogName">文件命名</label>
+              <select class="ctl ctl-sm" id="setLogName">
+                <option value="port_time">COM_yyyymmdd_hhmmss.log</option>
+                <option value="time_port">yyyymmdd_hhmmss_COM.log</option>
+                <option value="time">yyyymmdd_hhmmss.log</option>
+                <option value="port">COM.log</option>
+              </select>
+            </div>
+            <p class="helper">COM 为串口名，yyyymmdd 为年月日，hhmmss 为时分秒；同名文件追加写入。</p>
+          </div>
+          <div class="switch-row">
+            <div class="switch-txt"><span class="switch-name">实时保存</span></div>
+            <button type="button" class="switch" id="swLiveLog" role="switch" aria-checked="false" aria-label="实时保存"></button>
+          </div>
+        </section>
+
+        <section class="set-panel" data-panel="look" hidden>
+          <h3 class="set-panel-title">外观</h3>
+          <div class="set-block">
+            <div class="set-inline">
+              <label for="setTheme">主题</label>
+              <select class="ctl ctl-sm" id="setTheme"><option value="dark">深色</option><option value="light">浅色</option><option value="sage">豆沙绿</option><option value="system">跟随系统</option></select>
+              <label for="setDensity">界面密度</label>
+              <select class="ctl ctl-sm" id="setDensity"><option value="compact">紧凑</option><option value="standard">标准</option><option value="relaxed">宽松</option></select>
+            </div>
+            <div class="set-inline">
+              <label for="setMonoFont">数据区字体</label>
+              <select class="ctl ctl-sm" id="setMonoFont">
+                <option value="">Cascadia Mono / Consolas</option>
+              </select>
+            </div>
+          </div>
+          <div class="set-block">
+            <div class="form-row">
+              <label for="rngDataSize">数据区字号</label>
+              <div class="range-row"><input type="range" id="rngDataSize" min="12" max="22" step="1" value="15"><span class="range-val od-nowrap" id="valDataSize">15 px</span></div>
+            </div>
+            <div class="form-row">
+              <label for="rngUiSize">界面字号</label>
+              <div class="range-row"><input type="range" id="rngUiSize" min="12" max="18" step="1" value="14"><span class="range-val od-nowrap" id="valUiSize">14 px</span></div>
+            </div>
+            <div class="form-row">
+              <label for="rngLineHeight">数据区行距</label>
+              <div class="range-row"><input type="range" id="rngLineHeight" min="1.2" max="2.2" step="0.05" value="1.7"><span class="range-val od-nowrap" id="valLineHeight">1.70</span></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="set-panel" data-panel="general" hidden>
+          <h3 class="set-panel-title">通用</h3>
+          <div class="switch-row">
+            <div class="switch-txt"><span class="switch-name">记住窗口大小与位置</span></div>
+            <button type="button" class="switch" id="swRememberWindow" role="switch" aria-checked="true" aria-label="记住窗口大小与位置"></button>
+          </div>
+          <div class="set-block">
+            <div class="form-row">
+              <label for="setLang">界面语言</label>
+              <select class="ctl ctl-sm" id="setLang"><option value="zh-CN" selected>中文</option></select>
+            </div>
+          </div>
+          <div class="set-block">
+            <span class="switch-name">配置文件</span>
+            <div class="set-inline">
+              <button type="button" class="btn btn-outline btn-sm" id="btnCfgImport"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg><span>导入配置</span></button>
+              <button type="button" class="btn btn-outline btn-sm" id="btnCfgExport"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><span>导出配置</span></button>
+              <button type="button" class="btn btn-danger btn-sm" id="btnResetAll">恢复默认设置</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="set-panel" data-panel="about" hidden>
+          <h3 class="set-panel-title">关于</h3>
+          <div class="about">
+            <img class="about-appicon" src="./src/assets/app-icon.png" alt="OpenCom 图标" width="64" height="64">
+            <span class="about-name">OpenCom</span>
+            <span class="about-ver">串口调试工具 V1.0.0</span>
+            <dl class="about-list">
+              <div class="about-row"><dt>作者</dt><dd>丘知叶</dd></div>
+              <div class="about-row"><dt>邮箱</dt><dd><a class="about-link" href="mailto:qiuzhiyei@163.com">qiuzhiyei@163.com</a></dd></div>
+              <div class="about-row"><dt>版权</dt><dd>© 2026 丘知叶. 保留所有权利。</dd></div>
+            </dl>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-primary" data-close="dlgSettings">完成</button>
+  </div>
+</dialog>
+
+<!-- ============ 文件发送 ============ -->
+<dialog id="dlgFile" class="dlg-md" aria-labelledby="fileTitle">
+  <div class="dlg-head">
+    <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-file"/></svg>
+    <span class="dlg-title" id="fileTitle">发送本地文件</span>
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-ghost btn-icon" data-close="dlgFile" aria-label="关闭">
+      <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body">
+    <div class="set-inline">
+      <button type="button" class="btn btn-outline" id="btnPickFile"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg><span>选择文件</span></button>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnSampleFile">载入示例片段</button>
+    </div>
+    <p class="helper" id="fileInfo" style="margin-top:8px">尚未选择文件。</p>
+    <div class="set-block">
+      <div class="set-inline">
+        <label for="fileChunk">块大小</label>
+        <select class="ctl ctl-sm" id="fileChunk"><option value="256">256 B</option><option value="512" selected>512 B</option><option value="1024">1024 B</option><option value="4096">4096 B</option></select>
+        <label for="fileGap">块间隔</label>
+        <input class="ctl ctl-sm ctl-num" id="fileGap" type="number" min="0" max="2000" step="5" value="20" inputmode="numeric">
+        <span class="helper">ms</span>
+      </div>
+      <p class="helper">按块写入串口，可随时中止。</p>
+    </div>
+    <p class="field-err" id="fileErr" hidden></p>
+  </div>
+  <div class="dlg-foot">
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-ghost" data-close="dlgFile">取消</button>
+    <button type="button" class="btn btn-primary" id="btnFileStart" disabled>开始发送</button>
+  </div>
+</dialog>
+
+<!-- ============ 快捷指令管理 ============ -->
+<dialog id="dlgCmd" aria-labelledby="cmdTitle">
+  <div class="dlg-head">
+    <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-terminal"/></svg>
+    <span class="dlg-title" id="cmdTitle">快捷指令</span>
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-ghost btn-icon" data-close="dlgCmd" aria-label="关闭">
+      <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body">
+    <div class="cmd-split">
+      <div class="cmd-nav">
+        <div class="cmd-nav-list" id="cmdGroupNav"></div>
+        <button type="button" class="btn btn-quiet btn-sm" id="btnGroupAdd"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span>新建分组</span></button>
+      </div>
+
+      <div class="cmd-main">
+        <div class="cmd-editor" id="cmdEditor" hidden>
+          <span class="switch-name" id="cmdEditorTitle">新增指令</span>
+          <div class="form-grid">
+            <div class="form-row"><label for="cmdName">名称（≤ 8 字）</label><input class="ctl" id="cmdName" type="text" maxlength="12"></div>
+            <div class="form-row"><label for="cmdGroupSelect">分组</label><select class="ctl" id="cmdGroupSelect"></select></div>
+            <div class="form-row"><label for="cmdKind">类型</label><select class="ctl" id="cmdKind"><option value="text">文本</option><option value="hex">HEX</option><option value="action">DTR / RTS 动作</option></select></div>
+            <div class="form-row"><label for="cmdEol">结束符</label><select class="ctl" id="cmdEol"><option value="">无</option><option value="crlf">\r\n</option><option value="lf">\n</option><option value="cr">\r</option></select></div>
+          </div>
+          <div class="form-row"><label for="cmdContent">内容</label><textarea class="ctl" id="cmdContent" rows="2" spellcheck="false" autocomplete="off" style="height:auto;padding:6px 8px;font-family:var(--font-mono)"></textarea></div>
+          <p class="field-err" id="cmdErr" hidden></p>
+          <div class="set-inline">
+            <button type="button" class="btn btn-primary btn-sm" id="btnCmdSave">保存指令</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnCmdCancelEdit">取消</button>
+          </div>
+        </div>
+
+        <div class="cmd-table" id="cmdList"></div>
+      </div>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <button type="button" class="btn btn-outline btn-sm" id="btnCmdAdd"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg><span>新增指令</span></button>
+    <button type="button" class="btn btn-outline btn-sm" id="btnCmdImport2"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-upload"/></svg><span>导入</span></button>
+    <button type="button" class="btn btn-outline btn-sm" id="btnCmdExport2"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg><span>导出</span></button>
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-primary" data-close="dlgCmd">完成</button>
+  </div>
+  <div class="group-menu" id="groupMenu" hidden>
+    <button type="button" class="group-menu-item" id="groupMenuRename"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-edit"/></svg><span>重命名</span></button>
+    <button type="button" class="group-menu-item is-danger" id="groupMenuDel"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-trash"/></svg><span>删除分组</span></button>
+  </div>
+</dialog>
+
+<!-- 重命名分组 -->
+<dialog id="dlgGroupRename" class="dlg-sm" aria-labelledby="grTitle">
+  <div class="dlg-head">
+    <span class="dlg-title" id="grTitle">重命名分组</span>
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-ghost btn-icon" data-close="dlgGroupRename" aria-label="关闭">
+      <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body">
+    <div class="form-row">
+      <label for="groupNameInput">分组名称</label>
+      <input class="ctl" id="groupNameInput" type="text" maxlength="12" spellcheck="false" autocomplete="off">
+      <p class="field-err" id="groupErr" hidden></p>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-ghost" data-close="dlgGroupRename">取消</button>
+    <button type="button" class="btn btn-primary" id="btnGroupSave">保存</button>
+  </div>
+</dialog>
+
+<!-- 删除分组确认 -->
+<dialog id="dlgGroupDel" class="dlg-sm" aria-labelledby="gdTitle">
+  <div class="dlg-head">
+    <span class="dlg-title" id="gdTitle">删除分组</span>
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-ghost btn-icon" data-close="dlgGroupDel" aria-label="关闭">
+      <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body">
+    <p class="helper" id="groupDelHint"></p>
+  </div>
+  <div class="dlg-foot">
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-ghost" data-close="dlgGroupDel">取消</button>
+    <button type="button" class="btn btn-danger" id="btnGroupDelConfirm">删除分组</button>
+  </div>
+</dialog>
+
+<!-- 恢复默认设置确认 -->
+<dialog id="dlgResetAll" class="dlg-sm" aria-labelledby="resetTitle">
+  <div class="dlg-head">
+    <span class="dlg-title" id="resetTitle">恢复默认设置</span>
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-ghost btn-icon" data-close="dlgResetAll" aria-label="关闭">
+      <svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg>
+    </button>
+  </div>
+  <div class="dlg-foot">
+    <div class="od-fill"></div>
+    <button type="button" class="btn btn-ghost" data-close="dlgResetAll">取消</button>
+    <button type="button" class="btn btn-danger" id="btnResetConfirm">恢复默认</button>
+  </div>
+</dialog>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
