@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 use serialport::{DataBits, FlowControl, Parity, SerialPort, StopBits};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -373,9 +373,49 @@ fn open_path(app: AppHandle, path: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+fn window_geometry_path(app: &AppHandle) -> Option<PathBuf> {
+    let dir = app.path().app_config_dir().ok()?;
+    fs::create_dir_all(&dir).ok()?;
+    Some(dir.join("window-geometry.txt"))
+}
+
+fn parse_window_geometry(text: &str) -> Option<(f64, f64, f64, f64, f64)> {
+    let parts: Vec<&str> = text.trim().split(',').collect();
+    if parts.len() != 5 { return None; }
+    Some((parts[0].parse().ok()?, parts[1].parse().ok()?, parts[2].parse().ok()?, parts[3].parse().ok()?, parts[4].parse().ok()?))
+}
+
+#[tauri::command]
+fn save_window_geometry(app: AppHandle, x: i32, y: i32, w: u32, h: u32, scale: f64) -> Result<(), String> {
+    let path = window_geometry_path(&app).ok_or_else(|| "无法定位窗口状态目录".to_string())?;
+    fs::write(path, format!("{x},{y},{w},{h},{scale}")).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .setup(|app| {
+            let geometry = window_geometry_path(app.handle())
+                .and_then(|path| fs::read_to_string(path).ok())
+                .and_then(|text| parse_window_geometry(&text));
+            let (x, y, w, h, scale) = geometry.unwrap_or((0.0, 0.0, 1280.0, 800.0, 1.0));
+            let scale = if scale > 0.1 { scale } else { 1.0 };
+            let mut builder = tauri::WebviewWindowBuilder::new(
+                app, "main", tauri::WebviewUrl::App("index.html".into())
+            )
+            .title("OpenCom 串口调试工具")
+            .inner_size((w / scale).max(960.0), (h / scale).max(560.0))
+            .min_inner_size(960.0, 560.0)
+            .decorations(true)
+            .resizable(true);
+            if geometry.is_some() {
+                builder = builder.position(x / scale, y / scale);
+            } else {
+                builder = builder.center();
+            }
+            builder.build()?;
+            Ok(())
+        })
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(SerialState::default())
@@ -399,7 +439,8 @@ pub fn run() {
             export_open,
             export_write,
             export_close,
-            open_path
+            open_path,
+            save_window_geometry
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -2585,6 +2585,7 @@ async function saveWindowGeometry() {
     const x = Math.round(pos.x);
     const y = Math.round(pos.y);
     localStorage.setItem(WIN_KEY, JSON.stringify({ v: 3, w, h, x, y }));
+    void invoke("save_window_geometry", { x, y, w, h, scale: window.devicePixelRatio || 1 }).catch(() => { /* 忽略 */ });
   } catch { /* 忽略窗口 API 不可用 */ }
 }
 function scheduleWindowSave() {
@@ -2632,6 +2633,10 @@ async function restoreWindowGeometry() {
     const y = offscreen
       ? target.position.y + Math.round((target.size.height - h) / 2)
       : Math.min(Math.max(win.y, target.position.y), target.position.y + target.size.height - h);
+    void invoke("save_window_geometry", {
+      x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h),
+      scale: window.devicePixelRatio || 1
+    }).catch(() => { /* 忽略 */ });
     await appWindow.setSize(new PhysicalSize(Math.round(w), Math.round(h)));
     await appWindow.setPosition(new PhysicalPosition(Math.round(x), Math.round(y)));
   } catch { try { await appWindow.center(); } catch { /* 忽略 */ } }
