@@ -317,13 +317,13 @@
       </div>
       <div class="form-row">
         <label for="advStop">停止位</label>
-        <select class="ctl" id="advStop"><option value="1" selected>1</option><option value="1.5">1.5</option><option value="2">2</option></select>
+        <select class="ctl" id="advStop"><option value="1" selected>1</option><option value="1.5" disabled>1.5</option><option value="2">2</option></select>
       </div>
       <div class="form-row">
         <label for="advParity">校验位</label>
         <select class="ctl" id="advParity">
           <option value="none" selected>无（None）</option><option value="even">偶校验（Even）</option>
-          <option value="odd">奇校验（Odd）</option><option value="mark">Mark</option><option value="space">Space</option>
+          <option value="odd">奇校验（Odd）</option><option value="mark" disabled>Mark</option><option value="space" disabled>Space</option>
         </select>
       </div>
       <div class="form-row">
@@ -495,7 +495,7 @@
             <div class="form-row">
               <label for="setLogDir">保存目录</label>
               <div class="set-inline">
-                <input class="ctl ctl-sm od-fill" id="setLogDir" type="text" spellcheck="false" autocomplete="off" value="D:\OpenCom\logs">
+                <input class="ctl ctl-sm od-fill" id="setLogDir" type="text" spellcheck="false" autocomplete="off" value="">
                 <button type="button" class="btn btn-outline btn-sm" id="btnSetOpenDir"><svg class="od-icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg><span>打开目录</span></button>
               </div>
             </div>
@@ -575,7 +575,7 @@
           <div class="about">
             <img class="about-appicon" src="./src/assets/app-icon.png" alt="OpenCom 图标" width="64" height="64">
             <span class="about-name">OpenCom</span>
-            <span class="about-ver">串口调试工具 V1.0.7</span>
+            <span class="about-ver" id="aboutVer">串口调试工具 V1.0.8</span>
             <dl class="about-list">
               <div class="about-row"><dt>作者</dt><dd>丘知叶</dd></div>
               <div class="about-row"><dt>邮箱</dt><dd><a class="about-link" href="mailto:qiuzhiyei@163.com">qiuzhiyei@163.com</a></dd></div>

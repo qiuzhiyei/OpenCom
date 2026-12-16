@@ -1,3 +1,4 @@
+import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, PhysicalPosition, PhysicalSize, availableMonitors, primaryMonitor } from "@tauri-apps/api/window";
@@ -241,7 +242,8 @@ const DEFAULTS: Cfg = {
   defSendMode: "text",
   defEol: "\r\n",
   loopInterval: 1000,
-  logDir: "D:\\OpenCom\\logs",
+  /* 留空表示使用当前用户的默认日志目录，由 Rust 侧给出 */
+  logDir: "",
   logNameFmt: "port_time",
   theme: "light",
   monoFont: "",
@@ -251,6 +253,23 @@ const DEFAULTS: Cfg = {
   density: "standard",
   rememberWindow: true
 };
+
+/* 旧版把日志目录写死在 D 盘，没有 D 盘的电脑上开日志会直接失败。
+   这个目录在这台机器上确实存在（用过）才沿用，否则回到默认目录 */
+const LEGACY_LOG_DIR = "D:\\OpenCom\\logs";
+let defaultLogDir = "";
+function effectiveLogDir() {
+  return state.cfg.logDir.trim() || defaultLogDir;
+}
+/* 取当前用户的默认日志目录；旧版写死的 D 盘目录没在用就迁移过来 */
+async function resolveLogDir() {
+  if (!isTauri) return;
+  try { defaultLogDir = await invoke<string>("default_log_dir"); } catch { /* 拿不到默认目录时沿用设置里的值 */ }
+  if (state.cfg.logDir !== LEGACY_LOG_DIR) return;
+  let legacyInUse = false;
+  try { legacyInUse = await invoke<boolean>("dir_exists", { path: LEGACY_LOG_DIR }); } catch { /* 目录访问不了，按不存在处理 */ }
+  if (!legacyInUse) { state.cfg.logDir = ""; persist(); }
+}
 
 const LEGACY_MONO: Record<string, string> = {
   default: "",
@@ -914,7 +933,9 @@ function flushAppend() {
   renderJump();
 }
 
-/* 无限制模式：窗口跟着最新数据滑动，回看时不再追加新行 */
+/* 无限制模式：窗口跟着最新数据滑动，回看时不再追加新行。
+   一帧最多追加 UNLIMITED_APPEND_MAX 行，积压再多也留到下一帧，不再动不动整窗重绘 */
+const UNLIMITED_APPEND_MAX = 1000;
 function flushUnlimited(fresh: Entry[]) {
   if (!state.stick) {
     let n = 0;
@@ -926,8 +947,8 @@ function flushUnlimited(fresh: Entry[]) {
   }
   if (state.merge) { scheduleMergeRender(); return; }
   const len = state.entries.length;
-  if (winEnd > len || len - winEnd > APPEND_CHUNK) { renderAll(); return; }
-  const newEnd = len;
+  if (winEnd > len) { renderAll(); return; }
+  const newEnd = Math.min(len, winEnd + UNLIMITED_APPEND_MAX);
   const newStart = Math.max(0, newEnd - windowLines());
   if (newStart < winStart) { renderAll(); return; }
   const from = Math.max(winEnd, newStart);
@@ -949,6 +970,7 @@ function flushUnlimited(fresh: Entry[]) {
   }
   updateHits();
   renderJump();
+  if (newEnd < len) { appendScheduled = true; window.requestAnimationFrame(flushAppend); }
 }
 
 function renderGroup(en: Entry, count: number) {
@@ -1191,6 +1213,23 @@ function renderJump() {
     btn.title = label;
     btn.setAttribute("aria-label", label);
   }
+}
+
+/* 无限制模式下攒下的数据明显多于默认上限才在清空前确认；
+   限行模式丢的本来就是一个有界的缓冲（最多比上限多出一批），不打扰 */
+const CLEAR_CONFIRM_LINES = DEFAULTS.maxLines * 2;
+function clearNeedsConfirm() {
+  return state.entries.length > (state.cfg.unlimited ? CLEAR_CONFIRM_LINES : state.cfg.maxLines * 1.1);
+}
+function clearDisplay() {
+  const n = state.entries.length;
+  state.entries = []; state.droppedTotal = 0;
+  state.expandedGroups.clear();
+  appendQueue = [];
+  resetHits();
+  renderAll();
+  pushSys("显示区已清空（" + fmtNum(n) + " 行）· 统计数据未清零");
+  toast("info", "显示区已清空", fmtNum(n) + " 行");
 }
 
 /* ---------- 接收触发：命中搜索内容时暂停一次 ---------- */
@@ -1469,12 +1508,38 @@ function recallHistory(dir: number) {
   el.setSelectionRange(el.value.length, el.value.length);
 }
 
+/* 写串口前先等驱动发送缓冲排空：发送节奏自动跟随口速，
+   低波特率上不会因为缓冲写满而超时失败（serialport 的写超时只有 40ms） */
+const TX_STALL_MS = 3000;
+async function waitTxDrain(alive: () => boolean): Promise<"ok" | "closed" | "stalled"> {
+  let lastPending = -1;
+  let stallSince = Date.now();
+  for (;;) {
+    if (!alive()) return "closed";
+    let pending: number;
+    try { pending = await invoke<number>("tx_pending"); } catch { return "closed"; }
+    if (!pending) return "ok";
+    /* 一直有字节在往外发就不算卡住；流控被对端拉住时及时报错，而不是无限等 */
+    if (pending !== lastPending) { lastPending = pending; stallSince = Date.now(); }
+    else if (Date.now() - stallSince > TX_STALL_MS) return "stalled";
+    /* 8N1 每字节 10 位：按剩余数据的发送时间决定多久后再查 */
+    await new Promise((r) => window.setTimeout(r, clamp(pending * 10000 / state.baud - 2, 3, 60)));
+  }
+}
+function reportTxStalled() {
+  pushSys("发送失败：串口发送缓冲 " + (TX_STALL_MS / 1000) + " 秒内没有排空，请检查硬件流控或对端设备。", true);
+  toast("err", "发送失败", "串口发送缓冲没有排空。");
+}
+
 async function doSend(fromLoop: boolean, fixed?: Payload): Promise<boolean> {
   if (!state.connected) { toast("warn", "串口未连接", ""); return false; }
   const p = fixed || currentPayload();
   if (p.empty) { if (!fromLoop) nudgeEmpty(); return false; }
   if (p.err) { sendError(p.err); return false; }
   sendError("");
+  const drain = await waitTxDrain(() => state.connected && (!fromLoop || state.loop.on));
+  if (drain === "closed") return false;
+  if (drain === "stalled") { reportTxStalled(); return false; }
   try {
     await invoke("write_data", { bytes: Array.from(p.bytes as Uint8Array) });
     const len = (p.bytes as Uint8Array).length;
@@ -1570,6 +1635,10 @@ function startFileSend() {
   const step = async () => {
     if (!f.on) return;
     if (!state.connected) { stopFile("串口已断开"); return; }
+    const drain = await waitTxDrain(() => f.on && state.connected);
+    if (!f.on) return;
+    if (!state.connected) { stopFile("串口已断开"); return; }
+    if (drain === "stalled") { stopFile("写入串口失败"); return; }
     const end = Math.min(f.sent + f.chunk, f.total);
     const slice = (f.buf as Uint8Array).slice(f.sent, end);
     try {
@@ -1635,13 +1704,14 @@ async function startLog() {
   logOpening = true;
   syncLog();
   try {
-    if (!state.cfg.logDir.trim()) {
+    const dir = effectiveLogDir();
+    if (!dir) {
       pushSys("日志写入失败：保存目录为空，请在设置 › 日志中指定目录。", true);
       toast("err", "日志写入失败", "保存目录为空。");
       return;
     }
     const name = logFileName();
-    const path = joinPath(state.cfg.logDir.trim(), name);
+    const path = joinPath(dir, name);
     await closeLogFile();
     try {
       await invoke("log_open", { path });
@@ -1927,6 +1997,15 @@ function bindDialog(dlg: HTMLDialogElement | null) {
   dlg.addEventListener("click", (ev) => { if (ev.target === dlg) closeDialog(dlg); });
 }
 
+/* 危险操作共用同一个确认弹层：标题和确认按钮按场景改写，不另加界面 */
+let confirmAction: (() => void) | null = null;
+function confirmDanger(title: string, button: string, trigger: HTMLElement | null, action: () => void) {
+  confirmAction = action;
+  $("resetTitle").textContent = title;
+  $("btnResetConfirm").textContent = button;
+  openDialog($<HTMLDialogElement>("dlgResetAll"), trigger, $("btnResetConfirm"));
+}
+
 /* ---------- 快捷指令 ---------- */
 let groupDialogMode: "add" | "rename" | null = null;
 
@@ -1956,6 +2035,9 @@ async function runCommand(id: string) {
   if (!body) { toast("err", "发送失败", "指令的 HEX 内容格式不正确"); return; }
   const all = new Uint8Array(body.length + tail.length);
   all.set(body, 0); all.set(tail, body.length);
+  const drain = await waitTxDrain(() => state.connected);
+  if (drain === "closed") return;
+  if (drain === "stalled") { reportTxStalled(); return; }
   try {
     await invoke("write_data", { bytes: Array.from(all) });
     state.stats.tx += all.length;
@@ -2410,7 +2492,7 @@ function applySettingsToUI() {
   setVal("setDefSendMode", c.defSendMode);
   setVal("setDefEol", c.defEol);
   setVal("setLoopInterval", c.loopInterval);
-  setVal("setLogDir", c.logDir);
+  setVal("setLogDir", c.logDir || defaultLogDir);
   setVal("setLogName", c.logNameFmt);
   setVal("setTheme", c.theme);
   ensureSavedFontOption();
@@ -2578,7 +2660,8 @@ let winSaveTimer: number | null = null;
 async function saveWindowGeometry() {
   if (!state.cfg.rememberWindow || !appWindow) return;
   try {
-    const size = await appWindow.outerSize();
+    /* 记内容区尺寸，和 Rust 恢复时用的 inner_size 对应；记外框尺寸会让窗口每次重启都大出一圈 */
+    const size = await appWindow.innerSize();
     const pos = await appWindow.outerPosition();
     const w = Math.round(size.width);
     const h = Math.round(size.height);
@@ -2642,6 +2725,12 @@ async function restoreWindowGeometry() {
   } catch { try { await appWindow.center(); } catch { /* 忽略 */ } }
 }
 
+/* 关掉「记住窗口大小与位置」时把两处记录都删掉，下次启动回到默认位置 */
+function forgetWindowGeometry() {
+  localStorage.removeItem(WIN_KEY);
+  void invoke("clear_window_geometry").catch(() => { /* 忽略 */ });
+}
+
 /* ---------- 设置面板 ---------- */
 function showSetPanel(key: string) {
   $$(".set-nav-btn").forEach((b) => {
@@ -2689,11 +2778,18 @@ function bindEvents() {
   $("btnReopen").addEventListener("click", () => {
     if (state.stopBits === 1.5) { toast("err", "参数不支持", "当前串口后端不支持 1.5 停止位，请选择 1 或 2。"); return; }
     if (state.parity === "mark" || state.parity === "space") { toast("err", "参数不支持", "当前串口后端不支持 Mark / Space 校验。"); return; }
+    /* 和掉线重连一样：换参数期间实时日志不中断 */
+    const resumeLog = state.log.on;
     void (async () => {
       try { await invoke("close_serial"); } catch { /* 已断开 */ }
       setConnected(false);
       pushSys("按新参数重新打开串口");
-      window.setTimeout(() => { if (state.port) void openPort(); }, 220);
+      window.setTimeout(() => {
+        if (!state.port) return;
+        void openPort().then(() => {
+          if (resumeLog && state.connected) void startLog();
+        });
+      }, 220);
     })();
   });
   $("btnAdvanced").addEventListener("click", (e) => {
@@ -2836,15 +2932,13 @@ function bindEvents() {
       } finally { exporting = false; }
     })();
   });
-  $("btnClear").addEventListener("click", () => {
-    const n = state.entries.length;
-    state.entries = []; state.droppedTotal = 0;
-    state.expandedGroups.clear();
-    appendQueue = [];
-    resetHits();
-    renderAll();
-    pushSys("显示区已清空（" + fmtNum(n) + " 行）· 统计数据未清零");
-    toast("info", "显示区已清空", fmtNum(n) + " 行");
+  $("btnClear").addEventListener("click", (e) => {
+    /* 日常调试里频繁清屏不受影响，长时间记录不会因为误点丢掉 */
+    if (clearNeedsConfirm()) {
+      confirmDanger("清空显示区（" + fmtNum(state.entries.length) + " 行）", "清空", e.currentTarget as HTMLElement, clearDisplay);
+      return;
+    }
+    clearDisplay();
   });
 
   /* 发送 */
@@ -2937,7 +3031,7 @@ function bindEvents() {
   });
 
   async function openLogDir() {
-    const dir = state.cfg.logDir.trim();
+    const dir = effectiveLogDir();
     if (!dir) { toast("warn", "未设置日志目录", ""); return; }
     try { await invoke("open_path", { path: dir }); }
     catch (e) { toast("err", "无法打开目录", String(e)); }
@@ -3011,12 +3105,15 @@ function bindEvents() {
   $("btnCmdExport2").addEventListener("click", () => { void exportCommands(); });
   $("btnCmdImport").addEventListener("click", () => { void importCommands(); });
   $("btnCmdImport2").addEventListener("click", () => { void importCommands(); });
-  $("btnCmdClear").addEventListener("click", () => {
+  $("btnCmdClear").addEventListener("click", (e) => {
     if (!state.commands.length) { toast("info", "没有可清空的指令", ""); return; }
+    /* 指令库是用户自己攒的内容，整库清空前确认一次 */
     const n = state.commands.length;
-    state.commands = [];
-    persist(); renderCmdGroups(); renderCmdList();
-    toast("warn", "快捷指令已清空", n + " 条");
+    confirmDanger("清空快捷指令（" + n + " 条）", "清空", e.currentTarget as HTMLElement, () => {
+      state.commands = [];
+      persist(); renderCmdGroups(); renderCmdList();
+      toast("warn", "快捷指令已清空", n + " 条");
+    });
   });
 
   /* 设置 */
@@ -3055,7 +3152,7 @@ function bindEvents() {
   });
   bindSw("swRememberWindow", "rememberWindow", () => {
     if (state.cfg.rememberWindow) scheduleWindowSave();
-    else localStorage.removeItem(WIN_KEY);
+    else forgetWindowGeometry();
   });
   const bindVal = (id: string, key: keyof Cfg, after?: () => void, num = false) => {
     const el = document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null;
@@ -3153,11 +3250,13 @@ function bindEvents() {
   bindRange("rngDataSize", "dataSize", "valDataSize", (v) => v + " px");
   bindRange("rngUiSize", "uiSize", "valUiSize", (v) => v + " px");
   $("btnResetAll").addEventListener("click", (e) => {
-    openDialog($<HTMLDialogElement>("dlgResetAll"), e.currentTarget as HTMLElement, $("btnResetConfirm"));
+    confirmDanger("恢复默认设置", "恢复默认", e.currentTarget as HTMLElement, resetAllSettings);
   });
   $("btnResetConfirm").addEventListener("click", () => {
+    const action = confirmAction;
+    confirmAction = null;
     closeDialog($<HTMLDialogElement>("dlgResetAll"));
-    resetAllSettings();
+    if (action) action();
   });
   $("btnCfgExport").addEventListener("click", () => {
     void (async () => {
@@ -3184,6 +3283,7 @@ function bindEvents() {
         resetViewState();
         renderHighlightRules();
         rebuildHighlightRules();
+        if (!state.cfg.rememberWindow) forgetWindowGeometry();
         persist(); applyLook(); applySettingsToUI(); renderPorts(); trimEntries(true); renderAll(); syncAll();
         toast("ok", "配置已导入", "");
       } catch {
@@ -3246,6 +3346,14 @@ async function init() {
   initEolSelects();
   applyLook();
   applySettingsToUI();
+  await resolveLogDir();
+  if (!state.cfg.rememberWindow) forgetWindowGeometry();
+  if (isTauri) {
+    /* 版本号跟着安装包走，发版时不用再改页面 */
+    void getVersion().then((v) => {
+      if (typeof v === "string") $("aboutVer").textContent = "串口调试工具 V" + v;
+    }).catch(() => { /* 读不到版本号时保留页面里的文字 */ });
+  }
   let nativeGeometry = false;
   if (appWindow) {
     try { nativeGeometry = await invoke<boolean>("window_geometry_loaded"); } catch { nativeGeometry = false; }
@@ -3281,8 +3389,9 @@ async function init() {
     try { await invoke("show_main_window"); } catch {
       try { await appWindow.show(); } catch { /* 忽略 */ }
     }
+    /* 原生侧修正过位置（比如换了显示器）时，把修正后的结果记下来 */
+    void saveWindowGeometry();
     if (!nativeGeometry) {
-      void saveWindowGeometry();
       window.setTimeout(() => { void saveWindowGeometry(); }, 1200);
     }
   }

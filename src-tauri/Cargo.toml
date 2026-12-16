@@ -1,6 +1,6 @@
 [package]
 name = "opencom"
-version = "1.0.7"
+version = "1.0.8"
 description = "OpenCom 串口调试工具"
 authors = ["丘知叶"]
 edition = "2024"

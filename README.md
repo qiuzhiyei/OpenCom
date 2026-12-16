@@ -31,7 +31,7 @@
 
 - 文本 / HEX 发送、结束符、HEX 校验
 - 循环发送、发送次数与间隔可调
-- 本地文件分块发送，可随时中止
+- 本地文件分块发送，可随时中止，发送节奏自动跟随串口速度
 - 快捷指令分组管理，支持导入 / 导出
 
 **实时日志**
@@ -50,7 +50,7 @@
 
 ## 安装
 
-支持 Windows 10 / 11，安装 `OpenCom_1.0.7_x64_zh-CN.msi`。
+支持 Windows 10 / 11，安装 `OpenCom_1.0.8_x64_zh-CN.msi`。
 
 首次运行需要 WebView2：Windows 11 自带，Windows 10 缺失时安装程序会引导安装。安装包未签名，SmartScreen 可能提示“未知发布者”。
 
@@ -77,8 +77,8 @@ Tauri 2 · Rust（serialport）· Vanilla TypeScript · Vite · fontdb
 
 ## 说明
 
-- 受 serialport 限制，1.5 停止位、Mark / Space 校验不支持，会明确报错。
-- 实时日志默认目录为 `D:\OpenCom\logs`，可在「设置 › 日志」中修改。
+- 受 serialport 限制，1.5 停止位、Mark / Space 校验不支持，下拉里已置灰。
+- 实时日志默认目录为 `%LOCALAPPDATA%\com.qiuzhiye.opencom\logs`，可在「设置 › 日志」中修改。
 
 ## 反馈
 
